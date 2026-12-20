@@ -65,7 +65,7 @@ there without the user re-specifying it.
 
 ## Sample report
 
-[View a sample report](https://github.io/digitaltrails/pacreporter/pacreporter_sample.html)
+[View a sample report](https://digitaltrails.github.io/pacreporter/pacreporter_sample.html)
 
 
 ## Requirements
