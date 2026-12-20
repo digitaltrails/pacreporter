@@ -11,8 +11,8 @@ of pending official and AUR updates, with per-package descriptions, change
 notes, upstream links, and release-notes search links, plus a desktop
 notification that opens the report when clicked.
 
-Developed and tested in the EndeavourOS environment. Runs on any
-Arch-based distribution with `pacman`, `pacman-contrib`, and an AUR
+Developed and tested in the EndeavourOS environment. It should function
+on any Arch-based distribution with `pacman`, `pacman-contrib`, and an AUR
 helper (`paru` or `yay`).
 
 Mostly vibe-coded using DeepSeek (human in the loop at all stages).
@@ -51,15 +51,19 @@ pacreporter
 pacreporter --notify
 # Install as desktop KDE background login script (with notification): 
 pacreporter --install-autostart
+# Help on other options:
+pacreporter --help
 ```
 
 Override the report location for a jailed browser:
 ```bash
+# Report with desktop notification
 pacreporter --notify --report-dir ~/Downloads/web
+# Install as desktop KDE background login script (with notification): 
 pacreporter --install-autostart --report-dir ~/Downloads/web
 ```
 
-The autostart entry then carries --report-dir ~/Downloads/web, so every login run writes 
+The autostart entry then carries `--report-dir ~/Downloads/web`, so every login run writes 
 there without the user re-specifying it.
 
 
