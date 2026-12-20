@@ -1,0 +1,678 @@
+#!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 Contributors to enos-notify-updates
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""
+EndeavourOS login update summary script
+Generates HTML report + desktop notification (inlined notifier)
+Includes change notes from Arch GitLab / AUR cgit (best-effort)
+
+Mostly vibe-coded using DeepSeek.
+"""
+
+import argparse
+import html
+import json
+import os
+import re
+import subprocess
+import sys
+import urllib.error
+import urllib.request
+import xml.etree.ElementTree as ET
+from datetime import datetime, timedelta, timezone
+from email.utils import parsedate_to_datetime
+from pathlib import Path
+
+import notify2
+from gi.repository import GLib
+
+AUTOSTART_DIR = Path.home() / ".config" / "autostart"
+AUTOSTART_FILE = AUTOSTART_DIR / "enos-update-summary.desktop"
+
+LOG_PATH = Path.home() / ".cache" / "enos_update_report.log"
+
+JAILED_REPORT_DIR = Path.home() / "Downloads" / "web"
+
+REPORT_DIR = JAILED_REPORT_DIR if JAILED_REPORT_DIR.is_dir() else Path.home() / ".cache"
+
+REPORT_KEEP = 10
+
+NET_TIMEOUT = 3  # seconds per request
+
+NOTIFICATION_TIMEOUT = 5 * 60 * 1000
+
+
+ARCH_NEWS_URL = "https://archlinux.org/feeds/news/"
+ARCH_NEWS_COUNT = 3  # show the most recent N items
+ARCH_NEWS_DAYS = 14  # only show news newer than this
+
+
+# Search engine used for release-notes lookups.
+# {query} is replaced with the URL-encoded search term.
+SEARCH_URL = "https://www.google.com/search?q={query}"
+
+# DuckDuckGo
+# SEARCH_URL = "https://duckduckgo.com/?q={query}"
+
+# Startpage
+# SEARCH_URL = "https://www.startpage.com/sp/search?query={query}"
+
+# Brave Search
+# SEARCH_URL = "https://search.brave.com/search?q={query}"
+
+def search_url(package, version):
+    clean_ver = upstream_version(version)
+    query = f"linux {package} {clean_ver} release notes"
+    return SEARCH_URL.format(query=html.escape(query))
+
+
+def make_report_path() -> Path:
+    """Timestamped report path, e.g. update_report_2026-12-20_091542.html"""
+    stamp = datetime.now().strftime("%Y-%m-%d_%H%M%S")
+    return REPORT_DIR / f"enos_update_report_{stamp}.html"
+
+
+def prune_old_reports(keep: int):
+    """Delete all but the newest `keep` reports. No-op if keep <= 0."""
+    if keep <= 0:
+        return
+    reports = sorted(
+        REPORT_DIR.glob("enos_update_report_*.html"),
+        key=lambda p: p.stat().st_mtime,
+        reverse=True,
+    )
+    for old in reports[keep:]:
+        try:
+            old.unlink()
+        except OSError:
+            pass
+
+
+def install_autostart():
+    AUTOSTART_DIR.mkdir(parents=True, exist_ok=True)
+    script = Path(__file__).resolve()
+    interpreter = sys.executable
+
+    if __package__:
+        # Installed: use module invocation so the entry survives reinstall
+        exec_line = f"{interpreter} -m {__package__}"
+    else:
+        # Standalone copy: point at this file
+        exec_line = f"{interpreter} {script}"
+
+    desktop = f"""[Desktop Entry]
+Type=Application
+Name=Local EnOS Update Summary
+Comment=Summarise official and AUR updates at login
+Exec={exec_line}
+Icon=system-software-update
+Terminal=false
+Hidden=false
+NoDisplay=false
+X-GNOME-Autostart-enabled=true
+"""
+    AUTOSTART_FILE.write_text(desktop, encoding="utf-8")
+    print(f"Autostart entry written: {AUTOSTART_FILE}")
+    print(f"  Exec: {exec_line}")
+
+
+def remove_autostart():
+    """Remove the autostart entry if present."""
+    if AUTOSTART_FILE.exists():
+        AUTOSTART_FILE.unlink()
+        print(f"Autostart entry removed: {AUTOSTART_FILE}")
+    else:
+        print(f"No autostart entry found at {AUTOSTART_FILE}")
+
+
+# ---------------------------------------------------------------------------
+# Minimal notifier (inlined from notify_send_local.py)
+# ---------------------------------------------------------------------------
+class Notifier:
+    def __init__(self):
+        self.loop = GLib.MainLoop()
+        self._on_click = None
+
+    def _action(self, _n, _text):
+        if self._on_click:
+            self._on_click()
+        self.loop.quit()
+
+    def _closed(self, _n):
+        self.loop.quit()
+
+    def notify(self, summary, body, *, icon=None, urgency="normal",
+               timeout=10000, on_click=None):
+        notify2.init("EndeavourOS Update Checker", "glib")
+        n = notify2.Notification(summary, message=body, icon=icon)
+        urgency_map = {
+            "low": notify2.URGENCY_LOW,
+            "normal": notify2.URGENCY_NORMAL,
+            "critical": notify2.URGENCY_CRITICAL,
+        }
+        n.set_urgency(urgency_map.get(urgency, notify2.URGENCY_NORMAL))
+        n.set_timeout(int(timeout))
+        if on_click:
+            self._on_click = on_click
+            n.add_action("default", "Open Report", self._action)
+            n.connect("closed", self._closed)
+        n.show()
+        if on_click:
+            self.loop.run()
+
+
+# ---------------------------------------------------------------------------
+# Update gathering
+# ---------------------------------------------------------------------------
+def run_cmd(cmd):
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True,
+                           timeout=30, check=False)
+        return r.stdout.strip()
+    except (subprocess.TimeoutExpired, FileNotFoundError):
+        return ""
+
+
+def parse_updates(output):
+    updates = []
+    for line in output.splitlines():
+        line = line.strip()
+        if not line or "->" not in line:
+            continue
+        parts = line.split()
+        try:
+            i = parts.index("->")
+        except ValueError:
+            continue
+        if i < 1 or i + 1 >= len(parts):
+            continue
+        new_raw = parts[i + 1]
+        ignored = "[ignored]" in new_raw
+        new_ver = new_raw.replace("[ignored]", "").strip()
+        updates.append({
+            "package": parts[0],
+            "old": parts[i - 1],
+            "new": new_ver,
+            "ignored": ignored,
+            "change_note": None,
+            "description": None,
+            "upstream_url": None,
+        })
+    return updates
+
+
+def official_meta(package):
+    """Return (description, url) from local pacman DB."""
+    out = run_cmd(["pacman", "-Si", package])
+    desc = url = None
+    for line in out.splitlines():
+        if line.startswith("Description") and ":" in line:
+            desc = line.split(":", 1)[1].strip()
+        elif line.startswith("URL") and ":" in line:
+            url = line.split(":", 1)[1].strip()
+    return desc, url
+
+
+
+def aur_meta(package):
+    """Return (description, url) from AUR RPC info (one call)."""
+    url = f"https://aur.archlinux.org/rpc/v5/info?arg[]={urllib.parse.quote(package)}"
+    data = fetch_url(url)
+    if not data:
+        return None, None
+    try:
+        results = json.loads(data).get("results", [])
+        if results:
+            r = results[0]
+            return r.get("Description") or None, r.get("URL") or None
+    except Exception:
+        pass
+    return None, None
+
+
+def enrich_official(updates):
+    for u in updates:
+        u["description"], u["upstream_url"] = official_meta(u["package"])
+
+
+def get_official_updates():
+    """
+    Normal updates via checkupdates (safe temp DB).
+    Ignored updates via pacman -Qu (real DB, includes IgnorePkg).
+    """
+    normal = parse_updates(run_cmd(["checkupdates"]))
+    all_updates = parse_updates(run_cmd(["pacman", "-Qu"]))
+
+    normal_pkgs = {u["package"] for u in normal}
+    ignored = [u for u in all_updates if u["package"] not in normal_pkgs]
+    for u in ignored:
+        u["ignored"] = True
+
+    return normal + ignored
+
+
+
+def get_aur_updates():
+    for helper in ("paru", "yay"):
+        out = run_cmd([helper, "-Qua"])
+        if out:
+            updates = parse_updates(out)
+            for u in updates:
+                u["source"] = "aur"
+                u["description"], u["upstream_url"] = aur_meta(u["package"])
+            return updates
+    return []
+
+
+def pacnew_count():
+    """Count pending .pacnew and .pacsave files under /etc."""
+    etc = Path("/etc")
+    if not etc.is_dir():
+        return 0
+    count = 0
+    for pattern in ("*.pacnew", "*.pacsave"):
+        try:
+            count += sum(1 for _ in etc.rglob(pattern))
+        except OSError:
+            pass
+    return count
+
+
+def reboot_needed(official_updates):
+    """
+    True if the running kernel is no longer the newest installed one,
+    or if a kernel package is about to be updated.
+    """
+    # Signal 1: a kernel update is pending
+    kernel_pkgs = {"linux", "linux-lts", "linux-zen", "linux-hardened"}
+    if any(u["package"] in kernel_pkgs for u in official_updates):
+        return True
+
+    # Signal 2: running kernel not among installed module trees
+    running = os.uname().release
+    modules_dir = Path("/usr/lib/modules")
+    if modules_dir.is_dir():
+        installed = [p.name for p in modules_dir.iterdir() if p.is_dir()]
+        if installed and running not in installed:
+            return True
+
+    return False
+
+
+# ---------------------------------------------------------------------------
+# Change-note fetching (best-effort, short timeout)
+# ---------------------------------------------------------------------------
+def fetch_url(url, timeout=NET_TIMEOUT):
+    """GET url, return bytes or None on any failure."""
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "update-summary/1.0"})
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            return resp.read()
+    except Exception:
+        return None
+
+
+def official_change_note(package):
+    """Latest commit title from Arch packaging GitLab repo."""
+    # pkgbase: strip any split-package suffix is tricky; use package name as-is
+    # (for split packages the GitLab repo is named after pkgbase, which usually
+    # equals the package name or a prefix; best-effort).
+    encoded = urllib.parse.quote(f"archlinux/packaging/packages/{package}", safe="")
+    url = (f"https://gitlab.archlinux.org/api/v4/projects/{encoded}"
+           f"/repository/commits?per_page=1")
+    data = fetch_url(url)
+    if not data:
+        print(f"{package=} update reason unavailable: failed to fetch")
+        return None
+    try:
+        commits = json.loads(data)
+        if commits and isinstance(commits, list):
+            reason = commits[0].get("title", "unavailable (no title)")
+            if re.match("^upgpkg: [0-9.-]+$", reason):
+                return None
+            else:
+                return reason
+        print(f"{package=} update reason unavailable: reason unavailable (no commits)")
+        return None
+    except (json.JSONDecodeError, KeyError, IndexError):
+        return "reason unavailable (parse error)"
+
+
+def aur_change_note(package):
+    """Latest commit title from AUR cgit Atom feed."""
+    url = f"https://aur.archlinux.org/cgit/aur.git/atom/?h={urllib.parse.quote(package)}"
+    data = fetch_url(url)
+    if not data:
+        print(f"AUR {package=} update reason unavailable: failed to fetch")
+        return None
+    try:
+        text = data.decode("utf-8", errors="replace")
+        # Atom <title> inside <entry> — first occurrence after <entry>
+        m = re.search(r"<entry>.*?<title[^>]*>(.*?)</title>", text, re.S)
+        if m:
+            return html.unescape(m.group(1).strip())
+        print(f"AUR {package=} update reason unavailable: reason unavailable (no entry)")
+        return None
+    except Exception:
+        return "reason unavailable (parse error)"
+
+
+def fill_change_notes(updates, fetcher):
+    """Fetch change note for each update; failures become readable strings."""
+    for u in updates:
+        u["change_note"] = fetcher(u["package"])
+
+
+def _parse_rss_date(text):
+    """Parse RFC 2822 pubDate to a timezone-aware datetime, or None."""
+    try:
+        return parsedate_to_datetime(text)
+    except (TypeError, ValueError):
+        return None
+
+
+def get_arch_news(limit=ARCH_NEWS_COUNT, days=ARCH_NEWS_DAYS):
+    """
+    Fetch recent Arch news from the RSS feed.
+    Returns:
+      - list of {"title", "link", "date"} dicts (possibly empty)
+      - None on network/parse failure
+    """
+    data = fetch_url(ARCH_NEWS_URL)
+    if not data:
+        return None
+    try:
+        root = ET.fromstring(data)
+    except ET.ParseError:
+        return None
+
+    cutoff = datetime.now(timezone.utc) - timedelta(days=days)
+
+    news = []
+    for item in root.findall("./channel/item"):
+        title_el = item.find("title")
+        link_el = item.find("link")
+        date_el = item.find("pubDate")
+
+        title = (title_el.text or "").strip() if title_el is not None else ""
+        link = (link_el.text or "").strip() if link_el is not None else ""
+        dt = _parse_rss_date(date_el.text if date_el is not None else "")
+
+        if not title:
+            continue
+        # If date is missing/unparseable, keep the item (better than dropping)
+        if dt is not None and dt < cutoff:
+            continue
+
+        news.append({"title": title, "link": link, "date": dt})
+        if len(news) >= limit:
+            break
+
+    return news
+
+# ---------------------------------------------------------------------------
+# HTML report
+# ---------------------------------------------------------------------------
+
+
+def render_banner(official, aur):
+    bits = []
+    if reboot_needed(official):
+        bits.append('<span class="badge reboot">Reboot required after update</span>')
+    pn = pacnew_count()
+    if pn:
+        bits.append(f'<span class="badge pacnew">{pn} .pacnew/.pacsave file(s) pending — run pacdiff</span>')
+    if not bits:
+        return ""
+    return f'<div class="banner">{"".join(bits)}</div>'
+
+
+def render_news(news):
+    if news is None:
+        return '<div class="news warn">Arch news unavailable (network/parse error)</div>'
+    if not news:
+        return ''  # nothing recent; omit the section entirely
+    items = "".join(
+        f'<li><a href="{html.escape(n["link"], quote=True)}" '
+        f'target="_blank" rel="noopener">{html.escape(n["title"])}</a>'
+        + (f' <span class="news-date">{n["date"].strftime("%Y-%m-%d")}</span>'
+           if n["date"] else '')
+        + '</li>'
+        for n in news
+    )
+    return (f'<div class="news"><h3>Arch News (last {ARCH_NEWS_DAYS} days)</h3>'
+            f'<ul>{items}</ul></div>')
+
+
+def render_ignored_table(updates):
+    if not updates:
+        return ""
+    rows = []
+    for u in updates:
+        url = search_url(u["package"], u["new"])
+        note = html.escape(u["change_note"] or "")
+        desc = html.escape(u.get("description") or "")
+        rows.append(
+            f'<tr><td>{package_name_cell(u)}</td>'
+            f'<td>{html.escape(u["old"])}</td>'
+            f'<td><a href="{url}" target="_blank" rel="noopener">'
+            f'{html.escape(u["new"])}</a></td>'
+            f'<td class="note"><div class="desc">{desc}</div>'
+            f'<div class="changenote">{note}</div></td></tr>'
+        )
+    return (
+        f'<h2 class="ignored">Ignored Official Updates ({len(updates)})</h2>'
+        f'<p class="hint">Held back by IgnorePkg in pacman.conf — '
+        f'will not be installed by pacman -Syu.</p>'
+        f'<table class="dim"><thead><tr><th>Package</th><th>Old</th>'
+        f'<th>New</th><th>Details</th></tr></thead>'
+        f'<tbody>{"".join(rows)}</tbody></table>'
+    )
+
+
+def upstream_version(version: str) -> str:
+    v = re.sub(r"^\d+:", "", version)
+    v = v.rsplit("-", 1)[0] if "-" in v else v
+    return v
+
+
+def package_name_cell(u):
+    name = html.escape(u["package"])
+    url = u.get("upstream_url")
+    if url:
+        desc = u.get("description") or ""
+        safe_url = html.escape(url, quote=True)
+        tip = f'title="{html.escape(desc, quote=True)}"' if desc else ""
+        return (f'<a href="{safe_url}" target="_blank" rel="noopener" '
+                f'{tip}>{name}</a>')
+    return name
+
+
+def note_cell(u):
+    desc = html.escape(u.get("description") or "")
+    note = html.escape(u.get("change_note") or "")
+    return (
+        f'<div class="desc">{desc}</div>'
+        f'<div class="changenote">{note}</div>'
+    )
+
+
+def generate_html(official, aur, ignored_official):
+    now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+    def table(updates, title, cls):
+        if not updates:
+            return f'<h2 class="{cls}">{title}</h2><p class="empty">No updates.</p>'
+        rows = []
+        for u in updates:
+            name = html.escape(u["package"])
+            if u.get("upstream_url"):
+                name = package_name_cell(u)
+            url = search_url(u["package"], u["new"])
+            rows.append(
+                f'<tr><td>{name}</td>'
+                f'<td>{html.escape(u["old"])}</td>'
+                f'<td><a href="{url}" target="_blank" rel="noopener">'
+                f'{html.escape(u["new"])}</a></td>'
+                f'<td class="note">{note_cell(u)}</td></tr>'
+            )
+        return (f'<h2 class="{cls}">{title} ({len(updates)})</h2>'
+                f'<table><thead><tr><th>Package</th><th>Old</th>'
+                f'<th>New</th><th>Description</th></tr></thead>'
+                f'<tbody>{"".join(rows)}</tbody></table>')
+
+    return f"""<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8">
+<title>EndeavourOS Update Report - {os.uname().nodename} - {now}</title>
+<style>
+  body {{ font-family: system-ui, sans-serif; max-width: 1100px;
+         margin: 2rem auto; padding: 0 1rem;
+         background: #1a1b26; color: #c0caf5; }}
+  h1 {{ color: #7aa2f7; border-bottom: 2px solid #3b4261; padding-bottom: .5rem; }}
+  h2.official {{ color: #9ece6a; }}
+  h2.aur {{ color: #e0af68; }}
+  table {{ width: 100%; border-collapse: collapse; margin: 1rem 0; }}
+  th, td {{ padding: .5rem .75rem; text-align: left;
+            border-bottom: 1px solid #3b4261; vertical-align: top; }}
+  th {{ background: #24283b; color: #7aa2f7; }}
+  tr:hover {{ background: #292e42; }}
+  a {{ color: #7dcfff; text-decoration: none; }}
+  a:hover {{ text-decoration: underline; }}
+  .note {{ color: #a9b1d6; font-size: .9rem; max-width: 360px;
+           word-break: break-word; }}
+    .note .desc {{
+    color: #c0caf5;
+    font-size: .9rem;
+    font-weight: 500;
+    }}
+    .note .changenote {{
+    color: #6671a2;
+    font-size: .85rem;
+    margin-top: 2px;
+    }}
+  .empty {{ color: #565f89; font-style: italic; }}
+  .timestamp {{ color: #565f89; font-size: .9rem; margin-top: 2rem; }}
+  .news {{ background: #24283b; border-left: 3px solid #e0af68;
+        padding: .75rem 1rem; margin: 1rem 0; border-radius: 4px; }}
+    .news h3 {{ color: #e0af68; margin: 0 0 .5rem 0; font-size: 1rem; }}
+    .news ul {{ margin: 0; padding-left: 1.2rem; }}
+    .news li {{ margin: .25rem 0; }}
+    .news a {{ color: #7dcfff; }}
+    .news.warn {{ color: #565f89; font-style: italic; }}
+    .news .news-date {{ color: #565f89; font-size: .8rem; margin-left: .4rem; }}
+    .banner {{ margin: 1rem 0; display: flex; flex-wrap: wrap; gap: .5rem; }}
+    .badge {{ display: inline-block; padding: .3rem .6rem; border-radius: 4px;
+            font-size: .85rem; font-weight: 500; }}
+    .badge.reboot {{ background: #3b2a1a; color: #e0af68; border: 1px solid #e0af68; }}
+    .badge.pacnew {{ background: #2a3b2a; color: #9ece6a; border: 1px solid #9ece6a; }}
+    h2.ignored {{ color: #565f89; }}
+    .hint {{ color: #565f89; font-size: .85rem; font-style: italic;
+            margin: .25rem 0 1rem; }}
+    table.dim {{ opacity: .75; }}
+    table.dim th {{ background: #1f2335; color: #565f89; }}
+</style></head><body>
+<h1>EndeavourOS Update Report - {os.uname().nodename} - {now}</h1>
+{render_banner(official, aur)}
+{render_news(get_arch_news())}
+{table(official, "Official Repository Updates", "official")}
+{table(aur, "AUR Updates", "aur")}
+{render_ignored_table(ignored_official)}
+<p class="timestamp">Generated at {now}</p>
+</body></html>"""
+
+
+# ---------------------------------------------------------------------------
+# Main
+# ---------------------------------------------------------------------------
+def main():
+
+    parser = argparse.ArgumentParser(
+        description="Summarise official and AUR updates, generate an HTML report."
+    )
+    parser.add_argument(
+        "--install-autostart", action="store_true",
+        help="Write a KDE autostart entry for this script and exit."
+    )
+    parser.add_argument(
+        "--remove-autostart", action="store_true",
+        help="Remove the autostart entry and exit."
+    )
+
+    parser.add_argument(
+        "--no-notification", action="store_true",
+        help="Do not issue the desktop notification."
+    )
+
+    args = parser.parse_args()
+
+    if args.install_autostart:
+        install_autostart()
+        return
+    if args.remove_autostart:
+        remove_autostart()
+        return
+
+
+    official_all = get_official_updates()
+    ignored_official = [u for u in official_all if u["ignored"]]
+    official = [u for u in official_all if not u["ignored"]]
+
+    enrich_official(official)
+    enrich_official(ignored_official)
+
+    aur = get_aur_updates()
+
+    fill_change_notes(official, official_change_note)
+    fill_change_notes(ignored_official, official_change_note)
+    fill_change_notes(aur, aur_change_note)
+
+    report_path = make_report_path()
+    REPORT_DIR.mkdir(parents=True, exist_ok=True)
+    report_path.write_text(generate_html(official, aur, ignored_official), encoding="utf-8")
+    prune_old_reports(REPORT_KEEP)
+
+    # stable "latest" pointer
+    latest = REPORT_DIR / "enos_update_report.html"
+    try:
+        if latest.is_symlink() or latest.exists():
+            latest.unlink()
+        latest.symlink_to(report_path)
+    except OSError:
+        pass
+
+
+    body = (f"Official: {len(official)} | AUR: {len(aur)}\n"
+            f"Click to open report")
+
+    if not args.no_notification:
+        flags = []
+        if reboot_needed(official):
+            flags.append("reboot needed")
+        pn = pacnew_count()
+        if pn:
+            flags.append(f"{pn} pacnew")
+        if flags:
+            body += "\n⚑ " + " · ".join(flags)
+
+        Notifier().notify(
+            summary="EndeavourOS Updates",
+            body=body,
+            icon="system-software-update",
+            urgency="normal",
+            timeout=NOTIFICATION_TIMEOUT,
+            on_click=lambda: subprocess.run(
+                ["xdg-open", str(report_path)], check=False),
+        )
+
+    print(f"Official: {len(official)} | AUR: {len(aur)}")
+    print(f"Report: {report_path}")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception as e:
+        import traceback
+        log = LOG_PATH
+        log.write_text(traceback.format_exc(), encoding="utf-8")
+        raise
