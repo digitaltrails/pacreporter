@@ -637,7 +637,12 @@ def main():
 
     parser.add_argument(
         "--notify", action="store_true",
-        help="Issue a desktop notification."
+        help="Issue a desktop notification with a link to the generated report."
+    )
+
+    parser.add_argument(
+        "--browse", action="store_true",
+        help="Open the report in the default web browser."
     )
 
     parser.add_argument(
@@ -718,6 +723,10 @@ def main():
 
     print(f"Official: {len(official)} | AUR: {len(aur)}")
     print(f"Report: {report_path}")
+
+    if args.browse:
+        subprocess.run(
+            ["xdg-open", str(report_path)], check=False)
 
 
 if __name__ == "__main__":

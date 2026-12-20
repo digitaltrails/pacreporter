@@ -52,7 +52,7 @@ Mostly vibe-coded using DeepSeek (human in the loop at all stages).
 ## Usage
 
 ```
-usage: pacreporter.py [-h] [--install-autostart] [--remove-autostart] [--notify] [--report-dir DIR] [--search ENGINE]
+usage: pacreporter.py [-h] [--install-autostart] [--remove-autostart] [--notify] [--browse] [--report-dir DIR] [--search ENGINE]
 
 Summarize official and AUR updates, generate an HTML report.
 
@@ -60,7 +60,8 @@ options:
   -h, --help           show this help message and exit
   --install-autostart  Write a KDE autostart entry for this script and exit.
   --remove-autostart   Remove the autostart entry and exit.
-  --notify             Issue a desktop notification.
+  --notify             Issue a desktop notification with a link to the generated report.
+  --browse             Open the report in the default web browser.
   --report-dir DIR     Directory to write reports into (default: ~/.cache).
   --search ENGINE      Search engine for release-notes links (brave, duckduckgo, google; default: google).
 ```
@@ -101,3 +102,16 @@ Arch / EndeavourOS packages:
 
 ```bash
 sudo pacman -S python-notify2 python-gobject pacman-contrib
+```
+`
+## Installation
+
+The pacreporter script is a single python [pacreporter.py](src/pacreporter.py) source file. 
+Download the script the requirements, copy the script to somewhere appropriate and 
+optionally make it executable:
+
+```
+cp pacreporter.py ~/.local/bin/pacreporter
+chmod u+x ~/.local/bin/pacreporter
+~/.local/bin/pacreporter --install-autostart
+```
