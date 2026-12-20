@@ -11,11 +11,11 @@ of pending official and AUR updates, with per-package descriptions, change
 notes, upstream links, and release-notes search links, plus a desktop
 notification that opens the report when clicked.
 
-Developed and tested in the EndeavourOS environment. It should function
-on any Arch-based distribution with `pacman`, `pacman-contrib`, and an AUR
-helper (`paru` or `yay`).
+![Custom](docs/Screenshot.png?v=1)
 
-Mostly vibe-coded using DeepSeek (human in the loop at all stages).
+1. Click on a news item to goto the arch news page.
+2. Click on a package name to goto the package's upstream URL 
+3. Click on the new version number to performa web serach to discover what's in this new version.
 
 ## Objectives
 
@@ -25,6 +25,13 @@ Mostly vibe-coded using DeepSeek (human in the loop at all stages).
 - Provide a way to search out the upstream reasons behind the update.
 - Note what's currently being ignored for updates.
 - Provide a way to notify and report on pending updates at login.
+
+Developed and tested in the EndeavourOS environment. It should function
+on any Arch-based distribution with `pacman`, `pacman-contrib`, and an AUR
+helper (`paru` or `yay`).
+
+Mostly vibe-coded using DeepSeek (but always with human in the loop who has
+decades of coding experience).
 
 ## Features
 
