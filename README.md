@@ -119,5 +119,7 @@ optionally make it executable:
 ```
 cp pacreporter.py ~/.local/bin/pacreporter
 chmod u+x ~/.local/bin/pacreporter
+~/.local/bin/pacreporter --browser
+~/.local/bin/pacreporter --notify
 ~/.local/bin/pacreporter --install-autostart
 ```
