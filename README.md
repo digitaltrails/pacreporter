@@ -11,11 +11,16 @@ of pending official and AUR updates, with per-package descriptions, change
 notes, upstream links, and release-notes search links, plus a desktop
 notification that opens the report when clicked.
 
+
+### Screenshot and sample report
+
 ![Custom](docs/Screenshot.png?v=1)
 
 1. Click on a news item to goto the arch news page.
 2. Click on a package name to goto the package's upstream URL 
 3. Click on the new version number to performa web serach to discover what's in this new version.
+
+View a a complete [sample report](https://digitaltrails.github.io/pacreporter/pacreporter_sample.html).
 
 ## Objectives
 
@@ -96,11 +101,6 @@ pacreporter --install-autostart --report-dir ~/Downloads/web
 
 The autostart entry then carries `--report-dir ~/Downloads/web`, so every login run writes 
 there without the user re-specifying it.
-
-
-## Sample report
-
-[View a sample report](https://digitaltrails.github.io/pacreporter/pacreporter_sample.html)
 
 
 ## Requirements
