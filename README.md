@@ -53,9 +53,8 @@ decades of coding experience).
   last 14 days, shown in an amber box at the top of the report.
 - **Banners** for pending `.pacnew`/`.pacsave` files and pending kernel
   updates (reboot required).
-- **Timestamped reports** in `~/Downloads/web/` if that directory exists,
-  otherwise `~/.cache/`, pruned to the last 10. A stable
-  `enos_update_report.html` symlink always points at the latest.
+- **Timestamped reports** in `~/.cache/`, or optinally elsewhere, pruned 
+  to the last 10. A stable `pacreporter.html` symlink always points at the latest.
 - **Desktop notification** with update counts, an ignored count if
   applicable, and a click action that opens the report. Notification
   timeout is 5 minutes.
