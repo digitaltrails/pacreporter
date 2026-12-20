@@ -11,6 +11,10 @@ of pending official and AUR updates, with per-package descriptions, change
 notes, upstream links, and release-notes search links, plus a desktop
 notification that opens the report when clicked.
 
+Developed and tested in the EndeavourOS environment. Runs on any
+Arch-based distribution with `pacman`, `pacman-contrib`, and an AUR
+helper (`paru` or `yay`).
+
 Mostly vibe-coded using DeepSeek (human in the loop at all stages).
 
 ## Features
@@ -61,7 +65,7 @@ there without the user re-specifying it.
 
 ## Sample report
 
-[View a sample report](samples/enos_update_report_sample.html)
+[View a sample report](samples/pareporter_sample.html)
 
 
 ## Requirements

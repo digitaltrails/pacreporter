@@ -2,9 +2,9 @@
 # SPDX-FileCopyrightText: 2026 Contributors to pacreporter <https://github.com/digitaltrails/pacreporter>
 # SPDX-License-Identifier: GPL-2.0-or-later
 """
-EndeavourOS login update summary script
+Pacman and AUR update reporter
 Generates HTML report + desktop notification (inlined notifier)
-Includes change notes from Arch GitLab / AUR cgit (best-effort)
+Includes change notes from Arch GitLab / AUR cgi (best-effort)
 
 Mostly vibe-coded using DeepSeek.
 """
@@ -142,6 +142,27 @@ def prune_old_reports(report_dir: Path, keep: int):
         except OSError:
             pass
 
+def read_os_release():
+    """Parse /etc/os-release into a dict. Returns {} if unreadable."""
+    data = {}
+    try:
+        with open("/etc/os-release", encoding="utf-8") as f:
+            for line in f:
+                line = line.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                key, _, value = line.partition("=")
+                value = value.strip().strip('"').strip("'")
+                data[key] = value
+    except OSError:
+        pass
+    return data
+
+
+OS_RELEASE = read_os_release()
+OS_PRETTY_NAME = OS_RELEASE.get("PRETTY_NAME", "Arch Linux")
+OS_ID = OS_RELEASE.get("ID", "arch")
+
 
 def install_autostart(report_dir=None):
     AUTOSTART_DIR.mkdir(parents=True, exist_ok=True)
@@ -199,7 +220,7 @@ class Notifier:
 
     def notify(self, summary, body, *, icon=None, urgency="normal",
                timeout=10000, on_click=None):
-        notify2.init("EndeavourOS Update Checker", "glib")
+        notify2.init(f"{OS_PRETTY_NAME} Update Checker", "glib")
         n = notify2.Notification(summary, message=body, icon=icon)
         urgency_map = {
             "low": notify2.URGENCY_LOW,
@@ -585,11 +606,11 @@ def generate_html(official, aur, ignored_official):
 
     return f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="UTF-8">
-<title>EndeavourOS Update Report - {os.uname().nodename} - {now}</title>
+<title>{OS_PRETTY_NAME} Update Report - {os.uname().nodename} - {now}</title>
 <style>
   {CSS}
 </style></head><body>
-<h1>EndeavourOS Update Report - {os.uname().nodename} - {now}</h1>
+<h1>{OS_PRETTY_NAME} Update Report - {os.uname().nodename} - {now}</h1>
 {render_banner(official, aur)}
 {render_news(get_arch_news())}
 {table(official, "Official Repository Updates", "official")}
@@ -679,7 +700,7 @@ def main():
             body += "\n⚑ " + " · ".join(flags)
 
         Notifier().notify(
-            summary="EndeavourOS Updates",
+            summary=f"{OS_PRETTY_NAME} Updates",
             body=body,
             icon="system-software-update",
             urgency="normal",
