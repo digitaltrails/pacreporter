@@ -1,36 +1,37 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="UTF-8">
-<title>EndeavourOS Update Report - kosmos1 - 2026-12-20 20:01:03</title>
+<title>EndeavourOS Update Report - kosmos1 - 2026-12-21 09:16:36</title>
 <style>
-  body { font-family: system-ui, sans-serif; max-width: 1100px;
+  
+    body { font-family: system-ui, sans-serif; max-width: 1100px;
          margin: 2rem auto; padding: 0 1rem;
          background: #1a1b26; color: #c0caf5; }
-  h1 { color: #7aa2f7; border-bottom: 2px solid #3b4261; padding-bottom: .5rem; }
-  h2.official { color: #9ece6a; }
-  h2.aur { color: #e0af68; }
-  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
-  th, td { padding: .5rem .75rem; text-align: left;
-            border-bottom: 1px solid #3b4261; vertical-align: top; }
-  th { background: #24283b; color: #7aa2f7; }
-  tr:hover { background: #292e42; }
-  a { color: #7dcfff; text-decoration: none; }
-  a:hover { text-decoration: underline; }
-  .note { color: #a9b1d6; font-size: .9rem; max-width: 360px;
-           word-break: break-word; }
+    h1 { color: #7aa2f7; border-bottom: 2px solid #3b4261; padding-bottom: .5rem; }
+    h2.official { color: #9ece6a; }
+    h2.aur { color: #e0af68; }
+    table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+    th, td { padding: .5rem .75rem; text-align: left;
+              border-bottom: 1px solid #3b4261; vertical-align: top; }
+    th { background: #24283b; color: #7aa2f7; }
+    tr:hover { background: #292e42; }
+    a { color: #7dcfff; text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .note { color: #a9b1d6; font-size: .9rem; max-width: 360px;
+            word-break: break-word; }
     .note .desc {
-    color: #c0caf5;
-    font-size: .9rem;
-    font-weight: 500;
+        color: #c0caf5;
+        font-size: .9rem;
+        font-weight: 500;
     }
     .note .changenote {
-    color: #6671a2;
-    font-size: .85rem;
-    margin-top: 2px;
+         color: #6671a2;
+        font-size: .85rem;
+        margin-top: 2px;
     }
-  .empty { color: #565f89; font-style: italic; }
-  .timestamp { color: #565f89; font-size: .9rem; margin-top: 2rem; }
-  .news { background: #24283b; border-left: 3px solid #e0af68;
-        padding: .75rem 1rem; margin: 1rem 0; border-radius: 4px; }
+    .empty { color: #565f89; font-style: italic; }
+    .timestamp { color: #565f89; font-size: .9rem; margin-top: 2rem; }
+    .news { background: #24283b; border-left: 3px solid #e0af68;
+            padding: .75rem 1rem; margin: 1rem 0; border-radius: 4px; }
     .news h3 { color: #e0af68; margin: 0 0 .5rem 0; font-size: 1rem; }
     .news ul { margin: 0; padding-left: 1.2rem; }
     .news li { margin: .25rem 0; }
@@ -47,12 +48,13 @@
             margin: .25rem 0 1rem; }
     table.dim { opacity: .75; }
     table.dim th { background: #1f2335; color: #565f89; }
+
 </style></head><body>
-<h1>EndeavourOS Update Report - kosmos1 - 2026-12-20 20:01:03</h1>
+<h1>EndeavourOS Update Report - kosmos1 - 2026-12-21 09:16:36</h1>
 
 <div class="news"><h3>Arch News (last 14 days)</h3><ul><li><a href="https://archlinux.org/news/delays-in-onboarding/" target="_blank" rel="noopener">Delays in onboarding</a> <span class="news-date">2026-12-08</span></li></ul></div>
-<h2 class="official">Official Repository Updates</h2><p class="empty">No updates.</p>
+<h2 class="official">Official Repository Updates (20)</h2><table><thead><tr><th>Package</th><th>Old</th><th>New</th><th>Description</th></tr></thead><tbody><tr><td><a href="https://github.com/junegunn/fzf" target="_blank" rel="noopener" title="Command-line fuzzy finder">fzf</a></td><td>0.75.0-1</td><td><a href="https://www.google.com/search?q=linux fzf 0.76.0 release notes" target="_blank" rel="noopener">0.76.0-1</a></td><td class="note"><div class="desc">Command-line fuzzy finder</div><div class="changenote">upgpkg: 0.76.0-1: New upstream release</div></td></tr><tr><td><a href="https://github.com/gssapi/gssproxy" target="_blank" rel="noopener" title="GSSAPI Proxy">gssproxy</a></td><td>0.9.3-2</td><td><a href="https://www.google.com/search?q=linux gssproxy 0.9.3 release notes" target="_blank" rel="noopener">0.9.3-3</a></td><td class="note"><div class="desc">GSSAPI Proxy</div><div class="changenote">upgpkg: 0.9.3-3: fix writable /run with systemd &gt;= 262.3</div></td></tr><tr><td><a href="https://web.mit.edu/kerberos/" target="_blank" rel="noopener" title="The Kerberos network authentication system">krb5</a></td><td>1.22.4-1</td><td><a href="https://www.google.com/search?q=linux krb5 1.22.5 release notes" target="_blank" rel="noopener">1.22.5-1</a></td><td class="note"><div class="desc">The Kerberos network authentication system</div><div class="changenote">upgpkg: 1.22.5-1: upstream release</div></td></tr><tr><td><a href="https://kde.org/plasma-desktop/" target="_blank" rel="noopener" title="An easy to use, but flexible, Wayland compositor">kwin</a></td><td>6.8.4-2</td><td><a href="https://www.google.com/search?q=linux kwin 6.8.4 release notes" target="_blank" rel="noopener">6.8.4-3</a></td><td class="note"><div class="desc">An easy to use, but flexible, Wayland compositor</div><div class="changenote">upgpkg: 6.8.4-3: libdisplay-info 0.4.0 rebuild</div></td></tr><tr><td><a href="https://github.com/ngtcp2/nghttp3" target="_blank" rel="noopener" title="HTTP/3 library written in C (32-bit)">lib32-libnghttp3</a></td><td>1.19.0-1</td><td><a href="https://www.google.com/search?q=linux lib32-libnghttp3 1.20.0 release notes" target="_blank" rel="noopener">1.20.0-1</a></td><td class="note"><div class="desc">HTTP/3 library written in C (32-bit)</div><div class="changenote">upgpkg: 1.20.0-1: new upstream release</div></td></tr><tr><td><a href="https://github.com/ngtcp2/ngtcp2" target="_blank" rel="noopener" title="Implementation of IETF QUIC protocol (32-bit)">lib32-libngtcp2</a></td><td>1.26.0-2</td><td><a href="https://www.google.com/search?q=linux lib32-libngtcp2 1.27.0 release notes" target="_blank" rel="noopener">1.27.0-1</a></td><td class="note"><div class="desc">Implementation of IETF QUIC protocol (32-bit)</div><div class="changenote">upgpkg: 1.27.0-1: new upstream release</div></td></tr><tr><td><a href="https://www.mesa3d.org/" target="_blank" rel="noopener" title="Open-source OpenGL drivers - 32-bit">lib32-mesa</a></td><td>1:26.3.2-1</td><td><a href="https://www.google.com/search?q=linux lib32-mesa 26.3.2 release notes" target="_blank" rel="noopener">1:26.3.2-2</a></td><td class="note"><div class="desc">Open-source OpenGL drivers - 32-bit</div><div class="changenote">upgpkg: 1:26.3.2-2: lib32-libdisplay-info 0.4.0 rebuild</div></td></tr><tr><td><a href="https://www.github.com/systemd/systemd" target="_blank" rel="noopener" title="system and service manager (32-bit)">lib32-systemd</a></td><td>262.2-1</td><td><a href="https://www.google.com/search?q=linux lib32-systemd 262.3 release notes" target="_blank" rel="noopener">262.3-1</a></td><td class="note"><div class="desc">system and service manager (32-bit)</div><div class="changenote">upgpkg: 262.3-1: new upstream release</div></td></tr><tr><td><a href="https://gitlab.freedesktop.org/emersion/libdisplay-info" target="_blank" rel="noopener" title="EDID and DisplayID library">libdisplay-info</a></td><td>0.3.0-1</td><td><a href="https://www.google.com/search?q=linux libdisplay-info 0.4.0 release notes" target="_blank" rel="noopener">0.4.0-1</a></td><td class="note"><div class="desc">EDID and DisplayID library</div><div class="changenote">upgpkg: 0.4.0-1: New upstream release</div></td></tr><tr><td><a href="https://github.com/ngtcp2/nghttp3" target="_blank" rel="noopener" title="HTTP/3 library written in C">libnghttp3</a></td><td>1.19.0-1</td><td><a href="https://www.google.com/search?q=linux libnghttp3 1.20.0 release notes" target="_blank" rel="noopener">1.20.0-1</a></td><td class="note"><div class="desc">HTTP/3 library written in C</div><div class="changenote">upgpkg: 1.20.0-1: new upstream release</div></td></tr><tr><td><a href="https://github.com/ngtcp2/ngtcp2" target="_blank" rel="noopener" title="Implementation of IETF QUIC protocol">libngtcp2</a></td><td>1.26.0-2</td><td><a href="https://www.google.com/search?q=linux libngtcp2 1.27.0 release notes" target="_blank" rel="noopener">1.27.0-1</a></td><td class="note"><div class="desc">Implementation of IETF QUIC protocol</div><div class="changenote">upgpkg: 1.27.0-1: new upstream release</div></td></tr><tr><td><a href="https://github.com/linux-nvme/libnvme" target="_blank" rel="noopener" title="C Library for NVM Express on Linux">libnvme</a></td><td>1.16.2-3</td><td><a href="https://www.google.com/search?q=linux libnvme 1.17 release notes" target="_blank" rel="noopener">1.17-1</a></td><td class="note"><div class="desc">C Library for NVM Express on Linux</div><div class="changenote">upgpkg: 1.17-1: New upstream release</div></td></tr><tr><td><a href="https://www.mesa3d.org/" target="_blank" rel="noopener" title="Open-source OpenGL drivers">mesa</a></td><td>1:26.3.2-1</td><td><a href="https://www.google.com/search?q=linux mesa 26.3.2 release notes" target="_blank" rel="noopener">1:26.3.2-2</a></td><td class="note"><div class="desc">Open-source OpenGL drivers</div><div class="changenote">upgpkg: 1:26.3.2-2: libdisplay-info 0.4.0 rebuild</div></td></tr><tr><td><a href="https://mpv.io/" target="_blank" rel="noopener" title="a free, open source, and cross-platform media player">mpv</a></td><td>1:0.42.0-3</td><td><a href="https://www.google.com/search?q=linux mpv 0.42.0 release notes" target="_blank" rel="noopener">1:0.42.0-4</a></td><td class="note"><div class="desc">a free, open source, and cross-platform media player</div><div class="changenote">upgpkg: 1:0.42.0-4: libdisplay-info 0.4.0 rebuild</div></td></tr><tr><td><a href="https://github.com/tox-dev/filelock" target="_blank" rel="noopener" title="A platform-independent file lock">python-filelock</a></td><td>4.2.11-1</td><td><a href="https://www.google.com/search?q=linux python-filelock 4.2.12 release notes" target="_blank" rel="noopener">4.2.12-1</a></td><td class="note"><div class="desc">A platform-independent file lock</div><div class="changenote"></div></td></tr><tr><td><a href="https://www.github.com/systemd/systemd" target="_blank" rel="noopener" title="system and service manager">systemd</a></td><td>262.2-1</td><td><a href="https://www.google.com/search?q=linux systemd 262.3 release notes" target="_blank" rel="noopener">262.3-1</a></td><td class="note"><div class="desc">system and service manager</div><div class="changenote">upgpkg: 262.3-1: new upstream release</div></td></tr><tr><td><a href="https://www.github.com/systemd/systemd" target="_blank" rel="noopener" title="systemd client libraries">systemd-libs</a></td><td>262.2-1</td><td><a href="https://www.google.com/search?q=linux systemd-libs 262.3 release notes" target="_blank" rel="noopener">262.3-1</a></td><td class="note"><div class="desc">systemd client libraries</div><div class="changenote"></div></td></tr><tr><td><a href="https://www.github.com/systemd/systemd" target="_blank" rel="noopener" title="systemd resolvconf replacement (for use with systemd-resolved)">systemd-resolvconf</a></td><td>262.2-1</td><td><a href="https://www.google.com/search?q=linux systemd-resolvconf 262.3 release notes" target="_blank" rel="noopener">262.3-1</a></td><td class="note"><div class="desc">systemd resolvconf replacement (for use with systemd-resolved)</div><div class="changenote"></div></td></tr><tr><td><a href="https://www.github.com/systemd/systemd" target="_blank" rel="noopener" title="sysvinit compat for systemd">systemd-sysvcompat</a></td><td>262.2-1</td><td><a href="https://www.google.com/search?q=linux systemd-sysvcompat 262.3 release notes" target="_blank" rel="noopener">262.3-1</a></td><td class="note"><div class="desc">sysvinit compat for systemd</div><div class="changenote"></div></td></tr><tr><td><a href="https://github.com/jthornber/thin-provisioning-tools" target="_blank" rel="noopener" title="Suite of tools for manipulating the metadata of the dm-thin device-mapper target">thin-provisioning-tools</a></td><td>1.3.4-1</td><td><a href="https://www.google.com/search?q=linux thin-provisioning-tools 1.3.5 release notes" target="_blank" rel="noopener">1.3.5-1</a></td><td class="note"><div class="desc">Suite of tools for manipulating the metadata of the dm-thin device-mapper target</div><div class="changenote">upgpkg: 1.3.5-1: new upstream release</div></td></tr></tbody></table>
 <h2 class="aur">AUR Updates</h2><p class="empty">No updates.</p>
 <h2 class="ignored">Ignored Official Updates (6)</h2><p class="hint">Held back by IgnorePkg in pacman.conf — will not be installed by pacman -Syu.</p><table class="dim"><thead><tr><th>Package</th><th>Old</th><th>New</th><th>Details</th></tr></thead><tbody><tr><td><a href="http://www.nvidia.com/" target="_blank" rel="noopener" title="NVIDIA drivers utilities (32-bit)">lib32-nvidia-utils</a></td><td>620.73.04-1</td><td><a href="https://www.google.com/search?q=linux lib32-nvidia-utils 620.85.02 release notes" target="_blank" rel="noopener">620.85.02-1</a></td><td class="note"><div class="desc">NVIDIA drivers utilities (32-bit)</div><div class="changenote"></div></td></tr><tr><td><a href="https://github.com/NVIDIA/nvidia-settings" target="_blank" rel="noopener" title="NVIDIA NV-CONTROL X extension">libxnvctrl</a></td><td>620.73.04-1</td><td><a href="https://www.google.com/search?q=linux libxnvctrl 620.85.02 release notes" target="_blank" rel="noopener">620.85.02-1</a></td><td class="note"><div class="desc">NVIDIA NV-CONTROL X extension</div><div class="changenote"></div></td></tr><tr><td><a href="https://www.nvidia.com/" target="_blank" rel="noopener" title="NVIDIA open kernel modules - module sources">nvidia-open-dkms</a></td><td>620.73.04-1</td><td><a href="https://www.google.com/search?q=linux nvidia-open-dkms 620.85.02 release notes" target="_blank" rel="noopener">620.85.02-1</a></td><td class="note"><div class="desc">NVIDIA open kernel modules - module sources</div><div class="changenote"></div></td></tr><tr><td><a href="https://github.com/NVIDIA/nvidia-settings" target="_blank" rel="noopener" title="Tool for configuring the NVIDIA graphics driver">nvidia-settings</a></td><td>620.73.04-1</td><td><a href="https://www.google.com/search?q=linux nvidia-settings 620.85.02 release notes" target="_blank" rel="noopener">620.85.02-1</a></td><td class="note"><div class="desc">Tool for configuring the NVIDIA graphics driver</div><div class="changenote"></div></td></tr><tr><td><a href="https://www.nvidia.com/" target="_blank" rel="noopener" title="NVIDIA drivers utilities">nvidia-utils</a></td><td>620.73.04-1</td><td><a href="https://www.google.com/search?q=linux nvidia-utils 620.85.02 release notes" target="_blank" rel="noopener">620.85.02-1</a></td><td class="note"><div class="desc">NVIDIA drivers utilities</div><div class="changenote"></div></td></tr><tr><td><a href="https://www.nvidia.com/" target="_blank" rel="noopener" title="OpenCL implemention for NVIDIA">opencl-nvidia</a></td><td>620.73.04-1</td><td><a href="https://www.google.com/search?q=linux opencl-nvidia 620.85.02 release notes" target="_blank" rel="noopener">620.85.02-1</a></td><td class="note"><div class="desc">OpenCL implemention for NVIDIA</div><div class="changenote"></div></td></tr></tbody></table>
-<p class="timestamp">Generated at 2026-12-20 20:01:03</p>
+<p class="timestamp">Generated at 2026-12-21 09:16:36</p>
 </body></html>
