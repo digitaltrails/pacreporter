@@ -47,16 +47,14 @@ ARCH_NEWS_DAYS = 14  # only show news newer than this
 
 # Search engine used for release-notes lookups.
 # {query} is replaced with the URL-encoded search term.
-SEARCH_URL = "https://www.google.com/search?q={query}"
+SEARCH_ENGINES = {
+    "google":     "https://www.google.com/search?q={query}",
+    "duckduckgo": "https://duckduckgo.com/?q={query}",
+    "brave":      "https://search.brave.com/search?q={query}",
+}
+DEFAULT_SEARCH_ENGINE = "google"
 
-# DuckDuckGo
-# SEARCH_URL = "https://duckduckgo.com/?q={query}"
-
-# Startpage
-# SEARCH_URL = "https://www.startpage.com/sp/search?query={query}"
-
-# Brave Search
-# SEARCH_URL = "https://search.brave.com/search?q={query}"
+SEARCH_URL = SEARCH_ENGINES[DEFAULT_SEARCH_ENGINE]
 
 CSS = '''
     body { font-family: system-ui, sans-serif; max-width: 1100px;
@@ -647,6 +645,13 @@ def main():
         help="Directory to write reports into (default: ~/.cache)."
     )
 
+    parser.add_argument(
+        "--search", metavar="ENGINE",
+        choices=sorted(SEARCH_ENGINES),
+        default=DEFAULT_SEARCH_ENGINE,
+        help=("Search engine for release-notes links "
+              f"({', '.join(sorted(SEARCH_ENGINES))}; default: {DEFAULT_SEARCH_ENGINE}).")
+    )
 
     args = parser.parse_args()
 
@@ -657,6 +662,8 @@ def main():
         remove_autostart()
         return
 
+    global SEARCH_URL
+    SEARCH_URL = SEARCH_ENGINES[args.search]
 
     official_all = get_official_updates()
     ignored_official = [u for u in official_all if u["ignored"]]
