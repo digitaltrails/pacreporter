@@ -17,6 +17,15 @@ helper (`paru` or `yay`).
 
 Mostly vibe-coded using DeepSeek (human in the loop at all stages).
 
+## Objectives
+
+- Provide a summary of both pacman and AUR changes along with
+  any relevant arch news.
+- Describe the purpose of a package, including a link to its upstream provider.
+- Provide a way to search out the upstream reasons behind the update.
+- Note what's currently being ignored for updates.
+- Provide a way to notify and report on pending updates at login.
+
 ## Features
 
 - **Official updates** via `checkupdates` (safe temporary database) and
