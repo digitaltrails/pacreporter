@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-FileCopyrightText: 2026 Contributors to enos-notify-updates
+# SPDX-FileCopyrightText: 2026 Contributors to pacreporter <https://github.com/digitaltrails/pacreporter>
 # SPDX-License-Identifier: GPL-2.0-or-later
 """
 EndeavourOS login update summary script
@@ -26,14 +26,12 @@ from pathlib import Path
 import notify2
 from gi.repository import GLib
 
+from concurrent.futures import ThreadPoolExecutor
+
 AUTOSTART_DIR = Path.home() / ".config" / "autostart"
-AUTOSTART_FILE = AUTOSTART_DIR / "enos-update-summary.desktop"
+AUTOSTART_FILE = AUTOSTART_DIR / "pacreporter.desktop"
 
-LOG_PATH = Path.home() / ".cache" / "enos_update_report.log"
-
-JAILED_REPORT_DIR = Path.home() / "Downloads" / "web"
-
-REPORT_DIR = JAILED_REPORT_DIR if JAILED_REPORT_DIR.is_dir() else Path.home() / ".cache"
+LOG_PATH = Path.home() / ".cache" / "pacreporter.log"
 
 REPORT_KEEP = 10
 
@@ -60,24 +58,81 @@ SEARCH_URL = "https://www.google.com/search?q={query}"
 # Brave Search
 # SEARCH_URL = "https://search.brave.com/search?q={query}"
 
+CSS = '''
+    body { font-family: system-ui, sans-serif; max-width: 1100px;
+         margin: 2rem auto; padding: 0 1rem;
+         background: #1a1b26; color: #c0caf5; }
+    h1 { color: #7aa2f7; border-bottom: 2px solid #3b4261; padding-bottom: .5rem; }
+    h2.official { color: #9ece6a; }
+    h2.aur { color: #e0af68; }
+    table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+    th, td { padding: .5rem .75rem; text-align: left;
+              border-bottom: 1px solid #3b4261; vertical-align: top; }
+    th { background: #24283b; color: #7aa2f7; }
+    tr:hover { background: #292e42; }
+    a { color: #7dcfff; text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .note { color: #a9b1d6; font-size: .9rem; max-width: 360px;
+            word-break: break-word; }
+    .note .desc {
+        color: #c0caf5;
+        font-size: .9rem;
+        font-weight: 500;
+    }
+    .note .changenote {
+         color: #6671a2;
+        font-size: .85rem;
+        margin-top: 2px;
+    }
+    .empty { color: #565f89; font-style: italic; }
+    .timestamp { color: #565f89; font-size: .9rem; margin-top: 2rem; }
+    .news { background: #24283b; border-left: 3px solid #e0af68;
+            padding: .75rem 1rem; margin: 1rem 0; border-radius: 4px; }
+    .news h3 { color: #e0af68; margin: 0 0 .5rem 0; font-size: 1rem; }
+    .news ul { margin: 0; padding-left: 1.2rem; }
+    .news li { margin: .25rem 0; }
+    .news a { color: #7dcfff; }
+    .news.warn { color: #565f89; font-style: italic; }
+    .news .news-date { color: #565f89; font-size: .8rem; margin-left: .4rem; }
+    .banner { margin: 1rem 0; display: flex; flex-wrap: wrap; gap: .5rem; }
+    .badge { display: inline-block; padding: .3rem .6rem; border-radius: 4px;
+            font-size: .85rem; font-weight: 500; }
+    .badge.reboot { background: #3b2a1a; color: #e0af68; border: 1px solid #e0af68; }
+    .badge.pacnew { background: #2a3b2a; color: #9ece6a; border: 1px solid #9ece6a; }
+    h2.ignored { color: #565f89; }
+    .hint { color: #565f89; font-size: .85rem; font-style: italic;
+            margin: .25rem 0 1rem; }
+    table.dim { opacity: .75; }
+    table.dim th { background: #1f2335; color: #565f89; }
+'''
+
+
+DEFAULT_REPORT_DIR = Path.home() / ".cache"
+
+
+def resolve_report_dir(cli_dir):
+    """Report directory: CLI arg if given, else ~/.cache."""
+    if cli_dir is not None:
+        return cli_dir.expanduser().resolve()
+    return DEFAULT_REPORT_DIR
+
+
 def search_url(package, version):
     clean_ver = upstream_version(version)
     query = f"linux {package} {clean_ver} release notes"
     return SEARCH_URL.format(query=html.escape(query))
 
 
-def make_report_path() -> Path:
-    """Timestamped report path, e.g. update_report_2026-12-20_091542.html"""
+def make_report_path(report_dir: Path) -> Path:
     stamp = datetime.now().strftime("%Y-%m-%d_%H%M%S")
-    return REPORT_DIR / f"enos_update_report_{stamp}.html"
+    return report_dir / f"pacreporter_{stamp}.html"
 
 
-def prune_old_reports(keep: int):
-    """Delete all but the newest `keep` reports. No-op if keep <= 0."""
+def prune_old_reports(report_dir: Path, keep: int):
     if keep <= 0:
         return
     reports = sorted(
-        REPORT_DIR.glob("enos_update_report_*.html"),
+        report_dir.glob("pacreporter_*.html"),
         key=lambda p: p.stat().st_mtime,
         reverse=True,
     )
@@ -88,22 +143,24 @@ def prune_old_reports(keep: int):
             pass
 
 
-def install_autostart():
+def install_autostart(report_dir=None):
     AUTOSTART_DIR.mkdir(parents=True, exist_ok=True)
     script = Path(__file__).resolve()
     interpreter = sys.executable
 
+    extra = ""
+    if report_dir is not None:
+        extra = f" --report-dir {report_dir.expanduser().resolve()}"
+
     if __package__:
-        # Installed: use module invocation so the entry survives reinstall
-        exec_line = f"{interpreter} -m {__package__}"
+        exec_line = f"{interpreter} -m {__package__}{extra}"
     else:
-        # Standalone copy: point at this file
-        exec_line = f"{interpreter} {script}"
+        exec_line = f"{interpreter} {script}{extra}"
 
     desktop = f"""[Desktop Entry]
 Type=Application
-Name=Local EnOS Update Summary
-Comment=Summarise official and AUR updates at login
+Name=Local Pacman+AUR Update Summary
+Comment=Summarize Pacman and AUR updates at login
 Exec={exec_line}
 Icon=system-software-update
 Terminal=false
@@ -114,7 +171,6 @@ X-GNOME-Autostart-enabled=true
     AUTOSTART_FILE.write_text(desktop, encoding="utf-8")
     print(f"Autostart entry written: {AUTOSTART_FILE}")
     print(f"  Exec: {exec_line}")
-
 
 def remove_autostart():
     """Remove the autostart entry if present."""
@@ -317,12 +373,14 @@ def official_change_note(package):
     # pkgbase: strip any split-package suffix is tricky; use package name as-is
     # (for split packages the GitLab repo is named after pkgbase, which usually
     # equals the package name or a prefix; best-effort).
-    encoded = urllib.parse.quote(f"archlinux/packaging/packages/{package}", safe="")
+    package_name = package['package']
+    encoded = urllib.parse.quote(f"archlinux/packaging/packages/{package_name}", safe="")
     url = (f"https://gitlab.archlinux.org/api/v4/projects/{encoded}"
            f"/repository/commits?per_page=1")
+    print(f"Fetching pacman reason: {package_name}")
     data = fetch_url(url)
     if not data:
-        print(f"{package=} update reason unavailable: failed to fetch")
+        print(f"package {package_name} - update reason unavailable: failed to fetch")
         return None
     try:
         commits = json.loads(data)
@@ -332,7 +390,7 @@ def official_change_note(package):
                 return None
             else:
                 return reason
-        print(f"{package=} update reason unavailable: reason unavailable (no commits)")
+        print(f"package {package_name} - update reason unavailable: reason unavailable (no commits)")
         return None
     except (json.JSONDecodeError, KeyError, IndexError):
         return "reason unavailable (parse error)"
@@ -340,10 +398,12 @@ def official_change_note(package):
 
 def aur_change_note(package):
     """Latest commit title from AUR cgit Atom feed."""
-    url = f"https://aur.archlinux.org/cgit/aur.git/atom/?h={urllib.parse.quote(package)}"
+    package_name = package['package']
+    url = f"https://aur.archlinux.org/cgit/aur.git/atom/?h={urllib.parse.quote(package_name)}"
+    print(f"Fetching AUR reason: {package_name}")
     data = fetch_url(url)
     if not data:
-        print(f"AUR {package=} update reason unavailable: failed to fetch")
+        print(f"AUR package {package_name} - update reason unavailable: failed to fetch")
         return None
     try:
         text = data.decode("utf-8", errors="replace")
@@ -351,16 +411,18 @@ def aur_change_note(package):
         m = re.search(r"<entry>.*?<title[^>]*>(.*?)</title>", text, re.S)
         if m:
             return html.unescape(m.group(1).strip())
-        print(f"AUR {package=} update reason unavailable: reason unavailable (no entry)")
+        print(f"AUR package {package_name} - update reason unavailable: reason unavailable (no entry)")
         return None
     except Exception:
         return "reason unavailable (parse error)"
 
 
-def fill_change_notes(updates, fetcher):
+def fill_change_notes(updates, fetcher, max_workers=8):
     """Fetch change note for each update; failures become readable strings."""
-    for u in updates:
-        u["change_note"] = fetcher(u["package"])
+    with ThreadPoolExecutor(max_workers=max_workers) as pool:
+        results = list(pool.map(fetcher, updates))
+    for u, note in zip(updates, results):
+        u["change_note"] = note
 
 
 def _parse_rss_date(text):
@@ -525,51 +587,7 @@ def generate_html(official, aur, ignored_official):
 <html lang="en"><head><meta charset="UTF-8">
 <title>EndeavourOS Update Report - {os.uname().nodename} - {now}</title>
 <style>
-  body {{ font-family: system-ui, sans-serif; max-width: 1100px;
-         margin: 2rem auto; padding: 0 1rem;
-         background: #1a1b26; color: #c0caf5; }}
-  h1 {{ color: #7aa2f7; border-bottom: 2px solid #3b4261; padding-bottom: .5rem; }}
-  h2.official {{ color: #9ece6a; }}
-  h2.aur {{ color: #e0af68; }}
-  table {{ width: 100%; border-collapse: collapse; margin: 1rem 0; }}
-  th, td {{ padding: .5rem .75rem; text-align: left;
-            border-bottom: 1px solid #3b4261; vertical-align: top; }}
-  th {{ background: #24283b; color: #7aa2f7; }}
-  tr:hover {{ background: #292e42; }}
-  a {{ color: #7dcfff; text-decoration: none; }}
-  a:hover {{ text-decoration: underline; }}
-  .note {{ color: #a9b1d6; font-size: .9rem; max-width: 360px;
-           word-break: break-word; }}
-    .note .desc {{
-    color: #c0caf5;
-    font-size: .9rem;
-    font-weight: 500;
-    }}
-    .note .changenote {{
-    color: #6671a2;
-    font-size: .85rem;
-    margin-top: 2px;
-    }}
-  .empty {{ color: #565f89; font-style: italic; }}
-  .timestamp {{ color: #565f89; font-size: .9rem; margin-top: 2rem; }}
-  .news {{ background: #24283b; border-left: 3px solid #e0af68;
-        padding: .75rem 1rem; margin: 1rem 0; border-radius: 4px; }}
-    .news h3 {{ color: #e0af68; margin: 0 0 .5rem 0; font-size: 1rem; }}
-    .news ul {{ margin: 0; padding-left: 1.2rem; }}
-    .news li {{ margin: .25rem 0; }}
-    .news a {{ color: #7dcfff; }}
-    .news.warn {{ color: #565f89; font-style: italic; }}
-    .news .news-date {{ color: #565f89; font-size: .8rem; margin-left: .4rem; }}
-    .banner {{ margin: 1rem 0; display: flex; flex-wrap: wrap; gap: .5rem; }}
-    .badge {{ display: inline-block; padding: .3rem .6rem; border-radius: 4px;
-            font-size: .85rem; font-weight: 500; }}
-    .badge.reboot {{ background: #3b2a1a; color: #e0af68; border: 1px solid #e0af68; }}
-    .badge.pacnew {{ background: #2a3b2a; color: #9ece6a; border: 1px solid #9ece6a; }}
-    h2.ignored {{ color: #565f89; }}
-    .hint {{ color: #565f89; font-size: .85rem; font-style: italic;
-            margin: .25rem 0 1rem; }}
-    table.dim {{ opacity: .75; }}
-    table.dim th {{ background: #1f2335; color: #565f89; }}
+  {CSS}
 </style></head><body>
 <h1>EndeavourOS Update Report - {os.uname().nodename} - {now}</h1>
 {render_banner(official, aur)}
@@ -587,7 +605,7 @@ def generate_html(official, aur, ignored_official):
 def main():
 
     parser = argparse.ArgumentParser(
-        description="Summarise official and AUR updates, generate an HTML report."
+        description="Summarize official and AUR updates, generate an HTML report."
     )
     parser.add_argument(
         "--install-autostart", action="store_true",
@@ -599,14 +617,20 @@ def main():
     )
 
     parser.add_argument(
-        "--no-notification", action="store_true",
-        help="Do not issue the desktop notification."
+        "--notify", action="store_true",
+        help="Issue a desktop notification."
     )
+
+    parser.add_argument(
+        "--report-dir", metavar="DIR", type=Path,
+        help="Directory to write reports into (default: ~/.cache)."
+    )
+
 
     args = parser.parse_args()
 
     if args.install_autostart:
-        install_autostart()
+        install_autostart(args.report_dir)
         return
     if args.remove_autostart:
         remove_autostart()
@@ -626,13 +650,13 @@ def main():
     fill_change_notes(ignored_official, official_change_note)
     fill_change_notes(aur, aur_change_note)
 
-    report_path = make_report_path()
-    REPORT_DIR.mkdir(parents=True, exist_ok=True)
+    report_dir = resolve_report_dir(args.report_dir)
+    report_dir.mkdir(parents=True, exist_ok=True)
+    report_path = make_report_path(report_dir)
     report_path.write_text(generate_html(official, aur, ignored_official), encoding="utf-8")
-    prune_old_reports(REPORT_KEEP)
+    prune_old_reports(report_dir, REPORT_KEEP)
 
-    # stable "latest" pointer
-    latest = REPORT_DIR / "enos_update_report.html"
+    latest = report_dir / "pacreporter.html"
     try:
         if latest.is_symlink() or latest.exists():
             latest.unlink()
@@ -644,7 +668,7 @@ def main():
     body = (f"Official: {len(official)} | AUR: {len(aur)}\n"
             f"Click to open report")
 
-    if not args.no_notification:
+    if args.notify:
         flags = []
         if reboot_needed(official):
             flags.append("reboot needed")

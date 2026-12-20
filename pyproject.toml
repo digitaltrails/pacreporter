@@ -3,14 +3,14 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "enos-notify-updates"
+name = "pacreporter"
 version = "0.1.0"
-description = "EndeavourOS pacman+AUR update summary: HTML report + desktop notification"
+description = "Pacman+AUR update summary: HTML report + desktop notification"
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "GPL-2.0-or-later" }
 authors = [
-    { name = "Michael", email = "you@example.com" },
+    { name = "Michael", email = "michael@actrix.gen.nz" },
 ]
 keywords = ["arch", "endeavouros", "pacman", "aur", "updates", "notification"]
 classifiers = [
@@ -38,7 +38,7 @@ dev = [
 ]
 
 [project.scripts]
-enos-notify-updates = "enos_notify_updates.__main__:main"
+enos-notify-updates = "pacreporter.__main__:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

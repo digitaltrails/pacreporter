@@ -1,12 +1,17 @@
 
-# enos-notify-updates
+<!-- 
+SPDX-FileCopyrightText: 2026 Contributors to vdu_controls <https://github.com/digitaltrails/pacreporter>
+SPDX-License-Identifier: GPL-2.0-or-later
+-->
 
-EndeavourOS login-time update summary: generates a timestamped HTML report
+# pacreporter - pacman and AUR update reporter
+
+Pacman and AUR update summary: generates a timestamped HTML report
 of pending official and AUR updates, with per-package descriptions, change
 notes, upstream links, and release-notes search links, plus a desktop
 notification that opens the report when clicked.
 
-Mostly vibe-coded using DeepSeek.
+Mostly vibe-coded using DeepSeek (human in the loop at all stages).
 
 ## Features
 
@@ -30,6 +35,28 @@ Mostly vibe-coded using DeepSeek.
   applicable, and a click action that opens the report. Notification
   timeout is 5 minutes.
 - **Self-installing autostart** for KDE (`--install-autostart`).
+
+## Usage
+
+Default (report in ~/.cache):
+
+```bash
+# Report only
+pacreporter
+# Report with desktop notification - suitable for background job 
+pacreporter --notify
+# Install as desktop KDE background login script (with notification): 
+pacreporter --install-autostart
+```
+
+Override the report location for a jailed browser:
+```bash
+pacreporter --notify --report-dir ~/Downloads/web
+pacreporter --install-autostart --report-dir ~/Downloads/web
+```
+
+The autostart entry then carries --report-dir ~/Downloads/web, so every login run writes 
+there without the user re-specifying it.
 
 
 ## Sample report
