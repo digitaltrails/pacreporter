@@ -750,7 +750,7 @@ def main():
 
     parser.add_argument(
         "--browse", action="store_true",
-        help="Open the report in the default web browser."
+        help="Open the report in the default web browser (combine with --no-notifications)."
     )
 
     parser.add_argument(

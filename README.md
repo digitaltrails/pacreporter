@@ -64,27 +64,27 @@ decades of coding experience).
 ## Usage
 
 ```
-usage: pacreporter.py [-h] [--install-autostart] [--remove-autostart] [--notify] [--browse] [--report-dir DIR] [--search ENGINE]
+usage: pacreporter [-h] [--install-autostart] [--remove-autostart] [--no-notifications] [--browse] [--report-dir DIR] [--search ENGINE]
 
-Summarize official and AUR updates, generate an HTML report.
+Pacman+AUR update summary: HTML report + desktop notification
 
 options:
   -h, --help           show this help message and exit
   --install-autostart  Write a KDE autostart entry for this script and exit.
   --remove-autostart   Remove the autostart entry and exit.
-  --notify             Issue a desktop notification with a link to the generated report.
+  --no-notifications   Do not issue any desktop notifications.
   --browse             Open the report in the default web browser.
   --report-dir DIR     Directory to write reports into (default: ~/.cache).
-  --search ENGINE      Search engine for release-notes links (brave, duckduckgo, google; default: google).
+  --search ENGINE      Search engine for release-notes links (brave, duckduckgo, google; default: google).                                      
 ```
 
 Default (report in ~/.cache):
 
 ```bash
-# Report only
-pacreporter
 # Report with desktop notification - suitable for background job 
-pacreporter --notify
+pacreporter
+# Report only
+pacreporter --no-notifications
 # Install as desktop KDE background login script (with notification): 
 pacreporter --install-autostart
 # Help on other options:
@@ -94,7 +94,7 @@ pacreporter --help
 Override the report location for a jailed browser:
 ```bash
 # Report with desktop notification
-pacreporter --notify --report-dir ~/Downloads/web
+pacreporter --report-dir ~/Downloads/web
 # Install as desktop KDE background login script (with notification): 
 pacreporter --install-autostart --report-dir ~/Downloads/web
 ```
