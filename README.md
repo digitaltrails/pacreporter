@@ -73,9 +73,9 @@ options:
   --install-autostart  Write a KDE autostart entry for this script and exit.
   --remove-autostart   Remove the autostart entry and exit.
   --no-notifications   Do not issue any desktop notifications.
-  --browse             Open the report in the default web browser.
+  --browse             Open the report in the default web browser (combine with --no-notifications).
   --report-dir DIR     Directory to write reports into (default: ~/.cache).
-  --search ENGINE      Search engine for release-notes links (brave, duckduckgo, google; default: google).                                      
+  --search ENGINE      Search engine for release-notes links (brave, duckduckgo, google; default: google).                                     
 ```
 
 Default (report in ~/.cache):
