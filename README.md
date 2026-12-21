@@ -34,8 +34,7 @@ Developed and tested in the EndeavourOS environment. It should function
 on any Arch-based distribution with `pacman`, `pacman-contrib`, and an AUR
 helper (`paru` or `yay`).
 
-Mostly vibe-coded using DeepSeek (but always with human in the loop who has
-decades of coding experience).
+Mostly vibe-coded using DeepSeek (but always with human in the loop).
 
 ## Features
 
