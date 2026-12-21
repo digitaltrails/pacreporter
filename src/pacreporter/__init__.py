@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 from __future__ import annotations
 
-"""Pacman+AUR update summary."""
-__version__ = "0.1.0"
+"""Pacman+AUR update summary: HTML report + desktop notification"""
+__version__ = "1.0.0"
 
 from .pacreporter import main
 
