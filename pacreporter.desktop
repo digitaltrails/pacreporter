@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
 Terminal=false
-Exec=pacreporter --browser
+Exec=pacreporter
 Name=pacreporter
 GenericName=Pacman and AUR reporter
 Comment=Pacman+AUR update summary: HTML report

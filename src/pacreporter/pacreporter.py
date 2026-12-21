@@ -220,9 +220,9 @@ def install_autostart(report_dir=None):
         extra = f" --report-dir {report_dir.expanduser().resolve()}"
 
     if __package__:
-        exec_line = f"{interpreter} -m {__package__} --notify {extra}"
+        exec_line = f"{interpreter} -m {__package__} {extra}"
     else:
-        exec_line = f"{interpreter} {script} --notify  {extra}"
+        exec_line = f"{interpreter} {script} {extra}"
 
     desktop = f"""[Desktop Entry]
 Type=Application
@@ -681,6 +681,49 @@ def generate_html(official, aur, ignored_official):
 {render_ignored_table(ignored_official)}
 <p class="timestamp">Generated at {now}</p>
 </body></html>"""
+# ---------------------------------------------------------------------------
+# Notifications
+# ---------------------------------------------------------------------------
+
+class Notifier:
+    def __init__(self):
+        self.loop = GLib.MainLoop()
+        self._on_click = None
+
+    def _action(self, _n, _text):
+        if self._on_click:
+            self._on_click()
+        self.loop.quit()
+
+    def _closed(self, _n):
+        self.loop.quit()
+
+    def notify(self, summary, body, *, icon=None, urgency="normal",
+               timeout=10000, on_click=None, replaces_id=0):
+        notify2.init(f"Pacreporter - {OS_PRETTY_NAME}", "glib")
+        n = notify2.Notification(summary, message=body, icon=icon)
+        if replaces_id:
+            n.id = replaces_id
+
+        urgency_map = {
+            "low": notify2.URGENCY_LOW,
+            "normal": notify2.URGENCY_NORMAL,
+            "critical": notify2.URGENCY_CRITICAL,
+        }
+        n.set_urgency(urgency_map.get(urgency, notify2.URGENCY_NORMAL))
+        n.set_timeout(int(timeout))
+
+        if on_click:
+            self._on_click = on_click
+            n.add_action("default", "Open Report", self._action)
+            n.connect("closed", self._closed)
+
+        n.show()
+
+        if on_click:
+            self.loop.run()
+
+        return n.id
 
 
 # ---------------------------------------------------------------------------
@@ -701,8 +744,8 @@ def main():
     )
 
     parser.add_argument(
-        "--notify", action="store_true",
-        help="Issue a desktop notification with a link to the generated report."
+        "--no-notifications", action="store_true",
+        help="Do not issue any desktop notifications."
     )
 
     parser.add_argument(
@@ -732,6 +775,18 @@ def main():
         remove_autostart()
         return
 
+    notifier = Notifier()
+    notif_id = 0
+
+    if not args.no_notifications:
+        notif_id = notifier.notify(
+            summary=f"{OS_PRETTY_NAME} Update Report",
+            body="Checking for updates…",
+            icon="system-software-update",
+            urgency="low",
+            timeout=0,  # don't auto-dismiss while we're working
+        )
+
     global SEARCH_URL
     SEARCH_URL = SEARCH_ENGINES[args.search]
 
@@ -743,6 +798,16 @@ def main():
     enrich_official(ignored_official)
 
     aur = get_aur_updates()
+
+    if not args.no_notifications:
+        notif_id = notifier.notify(
+            summary=f"{OS_PRETTY_NAME} Update Report",
+            body=f"Official: {len(official)} | AUR: {len(aur)}\nFetching details…",
+            icon="system-software-update",
+            urgency="low",
+            timeout=0,
+            replaces_id=notif_id,
+        )
 
     fill_change_notes(official, official_change_note)
     fill_change_notes(ignored_official, official_change_note)
@@ -762,11 +827,13 @@ def main():
     except OSError:
         pass
 
+    print(f"Official: {len(official)} | AUR: {len(aur)}")
+    print(f"Report: {report_path}")
 
     body = (f"Official: {len(official)} | AUR: {len(aur)}\n"
             f"Click to open report")
 
-    if args.notify:
+    if not args.no_notifications:
         flags = []
         if reboot_needed(official):
             flags.append("reboot needed")
@@ -781,18 +848,18 @@ def main():
         if flags:
             body += "\n⚑ " + " · ".join(flags)
 
-        Notifier().notify(
-            summary=f"{OS_PRETTY_NAME} Updates",
+        notifier.notify(
+            summary=f"{OS_PRETTY_NAME} Update Report",
             body=body,
             icon="system-software-update",
-            urgency="normal",
+            urgency="critical" if (reboot_needed(official) or disk) else "normal",
             timeout=NOTIFICATION_TIMEOUT,
             on_click=lambda: subprocess.run(
                 ["xdg-open", str(report_path)], check=False),
+            replaces_id=notif_id,
         )
 
-    print(f"Official: {len(official)} | AUR: {len(aur)}")
-    print(f"Report: {report_path}")
+
 
     if args.browse:
         subprocess.run(
