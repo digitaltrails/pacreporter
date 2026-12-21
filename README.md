@@ -73,9 +73,9 @@ options:
   --install-autostart  Write a KDE autostart entry for this script and exit.
   --remove-autostart   Remove the autostart entry and exit.
   --no-notifications   Do not issue any desktop notifications.
-  --browse             Open the report in the default web browser (combine with --no-notifications).
-  --report-dir DIR     Directory to write reports into (default: ~/.cache).
-  --search ENGINE      Search engine for release-notes links (brave, duckduckgo, google; default: google).                                     
+  --browse             Open the report in the default web browser (optionally combine with --no-notifications).
+  --report-dir DIR     Directory to write reports into (default: ~/.cache) (value persists for subsequent runs).
+  --search ENGINE      Search engine for release-notes links (brave, duckduckgo, google; default: google) (value persists for subsequent runs).                                  
 ```
 
 Default (report in ~/.cache):
@@ -93,15 +93,24 @@ pacreporter --help
 
 Override the report location for a jailed browser:
 ```bash
-# Report with desktop notification
+# Report with desktop notification - option value persists for future runs
 pacreporter --report-dir ~/Downloads/web
-# Install as desktop KDE background login script (with notification): 
-pacreporter --install-autostart --report-dir ~/Downloads/web
 ```
 
 The autostart entry then carries `--report-dir ~/Downloads/web`, so every login run writes 
 there without the user re-specifying it.
 
+### Persistent configuration
+
+Settings passed via `--report-dir` and `--search` are remembered in
+`~/.config/pacreporter/config.toml` and used as defaults on subsequent
+runs. 
+
+```toml
+# ~/.config/pacreporter/config.toml
+report_dir = "/home/michael/Downloads/web"
+search = "duckduckgo"
+```
 
 ## Requirements
 
@@ -113,8 +122,9 @@ sudo pacman -S python-notify2 python-gobject pacman-contrib
 `
 ## Installation
 
-The pacreporter script is a single python [pacreporter.py](src/pacreporter.py) source file. 
-Download the script the requirements, copy the script to somewhere appropriate and 
+The pacreporter script is contained in only one source file. 
+After installing the requirements, [download the payreporter.py script](src/pacreporter.py), 
+copy the script to somewhere appropriate and 
 optionally make it executable:
 
 ```

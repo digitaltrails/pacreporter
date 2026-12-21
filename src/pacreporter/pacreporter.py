@@ -23,7 +23,7 @@ import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from pathlib import Path
-
+import tomllib  # stdlib, Python 3.11+
 
 import notify2
 from gi.repository import GLib
@@ -113,12 +113,52 @@ CSS = '''
 
 DEFAULT_REPORT_DIR = Path.home() / ".cache"
 
+CONFIG_DIR = Path.home() / ".config" / "pacreporter"
+CONFIG_FILE = CONFIG_DIR / "config.toml"
 
-def resolve_report_dir(cli_dir):
-    """Report directory: CLI arg if given, else ~/.cache."""
-    if cli_dir is not None:
-        return cli_dir.expanduser().resolve()
+
+def load_config():
+    """Read config.toml if present. Returns {} on missing/unreadable/invalid."""
+    try:
+        with open(CONFIG_FILE, "rb") as f:
+            return tomllib.load(f)
+    except (OSError, tomllib.TOMLDecodeError):
+        return {}
+
+
+def save_config(**values):
+    """Merge values into config.toml (atomic write)."""
+    existing = load_config()
+    existing.update({k: v for k, v in values.items() if v is not None})
+
+    lines = ["# pacreporter configuration", ""]
+    for key, value in existing.items():
+        if isinstance(value, str):
+            lines.append(f'{key} = "{value}"')
+        elif isinstance(value, bool):
+            lines.append(f"{key} = {'true' if value else 'false'}")
+        else:
+            lines.append(f"{key} = {value}")
+    content = "\n".join(lines) + "\n"
+
+    CONFIG_DIR.mkdir(parents=True, exist_ok=True)
+    tmp = CONFIG_FILE.with_suffix(".toml.tmp")
+    tmp.write_text(content, encoding="utf-8")
+    tmp.replace(CONFIG_FILE)  # atomic on same filesystem
+
+
+def resolve_report_dir(config):
+    cfg = config.get("report_dir")
+    if cfg:
+        return Path(cfg).expanduser().resolve()
     return DEFAULT_REPORT_DIR
+
+
+def resolve_search(config):
+    cfg = config.get("search")
+    if cfg in SEARCH_ENGINES:
+        return cfg
+    return DEFAULT_SEARCH_ENGINE
 
 
 def search_url(package, version):
@@ -210,19 +250,15 @@ def pacman_cache_size():
     return total
 
 
-def install_autostart(report_dir=None):
+def install_autostart():
     AUTOSTART_DIR.mkdir(parents=True, exist_ok=True)
     script = Path(__file__).resolve()
     interpreter = sys.executable
 
-    extra = ""
-    if report_dir is not None:
-        extra = f" --report-dir {report_dir.expanduser().resolve()}"
-
     if __package__:
-        exec_line = f"{interpreter} -m {__package__} {extra}"
+        exec_line = f"{interpreter} -m {__package__}"
     else:
-        exec_line = f"{interpreter} {script} {extra}"
+        exec_line = f"{interpreter} {script}"
 
     desktop = f"""[Desktop Entry]
 Type=Application
@@ -750,26 +786,36 @@ def main():
 
     parser.add_argument(
         "--browse", action="store_true",
-        help="Open the report in the default web browser (combine with --no-notifications)."
+        help="Open the report in the default web browser (optionally combine with --no-notifications)."
     )
 
     parser.add_argument(
         "--report-dir", metavar="DIR", type=Path,
-        help="Directory to write reports into (default: ~/.cache)."
+        help="Directory to write reports into (default: ~/.cache) (value persists for subsequent runs)."
     )
 
     parser.add_argument(
         "--search", metavar="ENGINE",
         choices=sorted(SEARCH_ENGINES),
-        default=DEFAULT_SEARCH_ENGINE,
+        default=None,
         help=("Search engine for release-notes links "
-              f"({', '.join(sorted(SEARCH_ENGINES))}; default: {DEFAULT_SEARCH_ENGINE}).")
+              f"({', '.join(sorted(SEARCH_ENGINES))}; default: {DEFAULT_SEARCH_ENGINE}) (value persists for subsequent runs).")
     )
 
     args = parser.parse_args()
 
+    config = load_config()
+
+    if args.report_dir is not None:
+        save_config(report_dir=str(args.report_dir.expanduser().resolve()))
+        config["report_dir"] = str(args.report_dir.expanduser().resolve())
+
+    if args.search is not None:
+        save_config(search=args.search)
+        config["search"] = args.search
+
     if args.install_autostart:
-        install_autostart(args.report_dir)
+        install_autostart()
         return
     if args.remove_autostart:
         remove_autostart()
@@ -787,8 +833,11 @@ def main():
             timeout=0,  # don't auto-dismiss while we're working
         )
 
+    report_dir = resolve_report_dir(config)
+    search_engine = resolve_search(config)
+
     global SEARCH_URL
-    SEARCH_URL = SEARCH_ENGINES[args.search]
+    SEARCH_URL = SEARCH_ENGINES[search_engine]
 
     official_all = get_official_updates()
     ignored_official = [u for u in official_all if u["ignored"]]
@@ -813,7 +862,6 @@ def main():
     fill_change_notes(ignored_official, official_change_note)
     fill_change_notes(aur, aur_change_note)
 
-    report_dir = resolve_report_dir(args.report_dir)
     report_dir.mkdir(parents=True, exist_ok=True)
     report_path = make_report_path(report_dir)
     report_path.write_text(generate_html(official, aur, ignored_official), encoding="utf-8")
