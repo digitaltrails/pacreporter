@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Terminal=false
+Exec=pacreporter --browser
+Name=pacreporter
+GenericName=Pacman and AUR reporter
+Comment=Pacman+AUR update summary: HTML report
+Icon=pacreporter
+Categories=Utilities

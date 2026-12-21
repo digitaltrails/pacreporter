@@ -4,3 +4,7 @@ from __future__ import annotations
 
 """Pacman+AUR update summary."""
 __version__ = "0.1.0"
+
+from .pacreporter import main
+
+__all__ = ["main"]

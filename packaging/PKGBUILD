@@ -1,0 +1,45 @@
+# Maintainer: Mark Wagie <mark dot wagie at proton dot me>
+pkgname=pacreporter
+pkgver=1.0.0
+pkgrel=1
+pkgdesc="Pacman+AUR update summary: HTML report + desktop notification"
+arch=('any')
+url="https://github.com/digitaltrails/pacreporter"
+license=('GPL-2.0-or-later')
+depends=(
+  'python-notify2'
+  'python-gobject'
+  'pacman-contrib'
+)
+optdepends=(
+)
+makedepends=(
+  'python-build'
+  'python-installer'
+  'python-wheel'
+  'python-setuptools'
+)
+source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
+sha256sums=('SKIP')
+
+build() {
+  cd "$srcdir/$pkgname-$pkgver"
+  python -m build --wheel --no-isolation
+}
+
+package() {
+  cd "$srcdir/$pkgname-$pkgver"
+
+  # Install the wheel to system site-packages
+  python -m installer --destdir="$pkgdir" dist/*.whl
+
+  # The entry point script is automatically placed in /usr/bin/
+  # (assuming your pyproject.toml has [project.scripts])
+
+  # Install translations, icons, sample scripts to /usr/share/vdu_controls/
+  # install -d "$pkgdir/usr/share/$pkgname"
+  # install -Dm644 "docs/_build/man/$pkgname.1" -t "$pkgdir/usr/share/man/man1/"
+  install -Dm644 "$pkgname.svg" \
+                    "$pkgdir/usr/share/icons/hicolor/256x256/apps/$pkgname.svg"
+  install -Dm644 "$pkgname.desktop" -t "$pkgdir/usr/share/applications/"
+}

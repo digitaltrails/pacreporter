@@ -689,7 +689,7 @@ def generate_html(official, aur, ignored_official):
 def main():
 
     parser = argparse.ArgumentParser(
-        description="Summarize official and AUR updates, generate an HTML report."
+        description="Pacman+AUR update summary: HTML report + desktop notification"
     )
     parser.add_argument(
         "--install-autostart", action="store_true",
