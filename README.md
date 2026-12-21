@@ -17,8 +17,8 @@ notification that opens the report when clicked.
 ![Custom](docs/Screenshot.png?v=1)
 
 1. Click on a news item to goto the arch news page.
-2. Click on a package name to goto the package's upstream URL 
-3. Click on the new version number to performa web serach to discover what's in this new version.
+2. Click on a package name to goto the package's upstream URL.
+3. Click on the new version number to perform a web search to discover what's in this new version.
 
 View a a complete [sample report](https://digitaltrails.github.io/pacreporter/pacreporter_sample.html).
 
