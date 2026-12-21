@@ -4,3 +4,8 @@
 /.idea/inspectionProfiles/profiles_settings.xml
 /.idea/vcs.xml
 /.idea/workspace.xml
+/build/
+/dist/
+/packaging/pkg/
+/packaging/src/
+/src/pacreporter.egg-info/
