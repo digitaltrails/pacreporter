@@ -16,12 +16,14 @@ import os
 import re
 import subprocess
 import sys
+import shutil
 import urllib.error
 import urllib.request
 import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from pathlib import Path
+
 
 import notify2
 from gi.repository import GLib
@@ -97,6 +99,10 @@ CSS = '''
             font-size: .85rem; font-weight: 500; }
     .badge.reboot { background: #3b2a1a; color: #e0af68; border: 1px solid #e0af68; }
     .badge.pacnew { background: #2a3b2a; color: #9ece6a; border: 1px solid #9ece6a; }
+    .badge.disk   { background: #3b1f1f; color: #f7768e; border: 1px solid #f7768e; }
+    .badge.orphan { background: #24283b; color: #7aa2f7; border: 1px solid #3b4261; }
+    .badge.cache  { background: #24283b; color: #565f89; border: 1px solid #3b4261; }
+    .badge.ignored { background: #24283b; color: #565f89; border: 1px solid #3b4261; }
     h2.ignored { color: #565f89; }
     .hint { color: #565f89; font-size: .85rem; font-style: italic;
             margin: .25rem 0 1rem; }
@@ -160,6 +166,48 @@ def read_os_release():
 OS_RELEASE = read_os_release()
 OS_PRETTY_NAME = OS_RELEASE.get("PRETTY_NAME", "Arch Linux")
 OS_ID = OS_RELEASE.get("ID", "arch")
+
+DISK_WARN_GB = 2  # warn below this much free space
+
+
+def disk_space_warnings():
+    """
+    Return a list of (mount, free_gb) for filesystems with less than
+    DISK_WARN_GB free. Empty list if all is well.
+    """
+    warnings = []
+    threshold = DISK_WARN_GB * 1024 ** 3
+    for mount in ("/", "/var"):
+        try:
+            usage = shutil.disk_usage(mount)
+            if usage.free < threshold:
+                warnings.append((mount, usage.free / 1024 ** 3))
+        except OSError:
+            pass
+    return warnings
+
+def orphan_packages():
+    """Return list of orphaned package names."""
+    out = run_cmd(["pacman", "-Qdtq"])
+    return [line.strip() for line in out.splitlines() if line.strip()]
+
+
+def pacman_cache_size():
+    """Return total size of /var/cache/pacman/pkg in bytes, or None."""
+    pkg_dir = Path("/var/cache/pacman/pkg")
+    if not pkg_dir.is_dir():
+        return None
+    total = 0
+    try:
+        for entry in pkg_dir.iterdir():
+            if entry.is_file():
+                try:
+                    total += entry.stat().st_size
+                except OSError:
+                    pass
+    except OSError:
+        return None
+    return total
 
 
 def install_autostart(report_dir=None):
@@ -496,17 +544,34 @@ def get_arch_news(limit=ARCH_NEWS_COUNT, days=ARCH_NEWS_DAYS):
 # ---------------------------------------------------------------------------
 
 
-def render_banner(official, aur):
+def render_banner(official, ignored_official):
     bits = []
     if reboot_needed(official):
         bits.append('<span class="badge reboot">Reboot required after update</span>')
     pn = pacnew_count()
     if pn:
         bits.append(f'<span class="badge pacnew">{pn} .pacnew/.pacsave file(s) pending — run pacdiff</span>')
+
+    for mount, free_gb in disk_space_warnings():
+        bits.append(f'<span class="badge disk">Low disk space: {mount} has '
+                    f'{free_gb:.1f} GB free</span>')
+
+    if ignored_official:
+        bits.append(f'<span class="badge ignored">{len(ignored_official)} package(s) ignored</span>')
+
+    orphans = orphan_packages()
+    if orphans:
+        bits.append(f'<span class="badge orphan">{len(orphans)} orphaned '
+                    f'package(s) — pacman -Qdtq</span>')
+
+    cache = pacman_cache_size()
+    if cache is not None and cache > 1 * 1024 ** 3:
+        bits.append(f'<span class="badge cache">Pacman cache: '
+                    f'{cache / 1024 ** 3:.1f} GB — paccache -r</span>')
+
     if not bits:
         return ""
     return f'<div class="banner">{"".join(bits)}</div>'
-
 
 def render_news(news):
     if news is None:
@@ -609,7 +674,7 @@ def generate_html(official, aur, ignored_official):
   {CSS}
 </style></head><body>
 <h1>{OS_PRETTY_NAME} Update Report - {os.uname().nodename} - {now}</h1>
-{render_banner(official, aur)}
+{render_banner(official, ignored_official)}
 {render_news(get_arch_news())}
 {table(official, "Official Repository Updates", "official")}
 {table(aur, "AUR Updates", "aur")}
@@ -708,6 +773,11 @@ def main():
         pn = pacnew_count()
         if pn:
             flags.append(f"{pn} pacnew")
+        disk = disk_space_warnings()
+        if disk:
+            flags.append(f"disk low ({disk[0][0]})")
+        if ignored_official:
+            flags.append(f"{len(ignored_official)} ignored")
         if flags:
             body += "\n⚑ " + " · ".join(flags)
 
