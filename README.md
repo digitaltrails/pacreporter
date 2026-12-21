@@ -123,13 +123,24 @@ sudo pacman -S python-notify2 python-gobject pacman-contrib
 
 The pacreporter script is contained in only one source file. 
 After installing the requirements, [download the payreporter.py script](src/pacreporter.py), 
-copy the script to somewhere appropriate and 
-optionally make it executable:
+copy the script to somewhere appropriate and make it executable. 
 
 ```
 cp pacreporter.py ~/.local/bin/pacreporter
 chmod u+x ~/.local/bin/pacreporter
-~/.local/bin/pacreporter --browser
-~/.local/bin/pacreporter --notify
+
+# Using the defaults:
+~/.local/bin/pacreporter
+
+# Brief help
+~/.local/bin/pacreporter --help
+
+# Customise
+~/.local/bin/pacreporter --report-dir ~/my_browser_jail -search duckduckgo
+
+# Setup as a Plasman job to run at login
 ~/.local/bin/pacreporter --install-autostart
 ```
+
+The source also includes `PKGBUILD` and `pyproject.toml` files for those
+who wish to performa a more formal installation.
