@@ -1,4 +1,5 @@
-# Maintainer: Mark Wagie <mark dot wagie at proton dot me>
+# SPDX-FileCopyrightText: 2026 Contributors to pacreporter <https://github.com/digitaltrails/pacreporter>
+# SPDX-License-Identifier: GPL-2.0-or-later
 pkgname=pacreporter
 pkgver=1.0.0
 pkgrel=1

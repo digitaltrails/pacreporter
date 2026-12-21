@@ -1,4 +1,3 @@
-
 <!-- 
 SPDX-FileCopyrightText: 2026 Contributors to vdu_controls <https://github.com/digitaltrails/pacreporter>
 SPDX-License-Identifier: GPL-2.0-or-later
