@@ -174,7 +174,7 @@ def install_autostart(report_dir=None):
     if __package__:
         exec_line = f"{interpreter} -m {__package__} --notify {extra}"
     else:
-        exec_line = f"{interpreter} --notify {script}{extra}"
+        exec_line = f"{interpreter} {script} --notify  {extra}"
 
     desktop = f"""[Desktop Entry]
 Type=Application
