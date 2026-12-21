@@ -51,8 +51,9 @@ decades of coding experience).
   version for release notes.
 - **Arch News** from `https://archlinux.org/feeds/news/` — items from the
   last 14 days, shown in an amber box at the top of the report.
-- **Banners** warnings for pending `.pacnew`/`.pacsave` files, pending kernel
-  updates (reboot required), OS low disk space, ignored packages, pacman cache size.
+- **Banner warnings** badges for pending `.pacnew`/`.pacsave` files, pending kernel
+  updates (reboot required), OS low disk space, ignored packages, pacman cache size,
+  and orphaned packages.
 - **Timestamped reports** in `~/.cache/`, or optinally elsewhere, pruned 
   to the last 10. A stable `pacreporter.html` symlink always points at the latest.
 - **Desktop notification** with update counts, an ignored count if
