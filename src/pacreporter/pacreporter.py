@@ -789,7 +789,7 @@ def main():
     )
     parser.add_argument(
         "--install-autostart", action="store_true",
-        help="Write a KDE autostart entry for this script and exit."
+        help="Write a XDG autostart/login entry for this script and exit."
     )
     parser.add_argument(
         "--remove-autostart", action="store_true",

@@ -16,13 +16,13 @@ notification that opens the report when clicked.
 ![Custom](docs/Screenshot.png?v=1)
 
 1. Warning badges.
-2. Click on a news item to goto the arch news page.
+2. Click on a news item to goto the Arch News page.
 3. Click on a package name to goto the package's upstream URL.
 4. Click on the new version number to perform a web search to discover what's in this new version.
 5. Upstream version change indicator.
 6. Packages held back by `IgnorePkg` options in `/etc/pacman.conf`.
 
-View a a complete [sample report](https://digitaltrails.github.io/pacreporter/pacreporter_sample.html).
+View a complete [sample report](https://digitaltrails.github.io/pacreporter/pacreporter_sample.html).
 
 ## Objectives
 
@@ -80,7 +80,7 @@ Pacman+AUR update summary: HTML report + desktop notification
 
 options:
   -h, --help           show this help message and exit
-  --install-autostart  Write a KDE autostart entry for this script and exit.
+  --install-autostart  Write a XDG autostart/login entry for this script and exit.
   --remove-autostart   Remove the autostart entry and exit.
   --no-notifications   Do not issue any desktop notifications.
   --browse             Open the report in the default web browser (optionally combine with --no-notifications).
@@ -95,7 +95,7 @@ Default (report in ~/.cache):
 pacreporter
 # Report only
 pacreporter --no-notifications
-# Install as desktop KDE background login script (with notification): 
+# Install as desktop KDE/Plasma background login script (with notification): 
 pacreporter --install-autostart
 # Help on other options:
 pacreporter --help
@@ -109,6 +109,10 @@ pacreporter --report-dir ~/Downloads/web
 
 The autostart entry then carries `--report-dir ~/Downloads/web`, so every login run writes 
 there without the user re-specifying it.
+
+The .desktop autostart file is placed in ~/.config/autostart/ and follow the XDG 
+Autostart specification.  It likely works across GNOME, XFCE, Cinnamon, and LXQt—not,
+(but has on been tested using KDE Plasma).
 
 ### Persistent configuration
 
@@ -133,7 +137,7 @@ sudo pacman -S python-notify2 python-gobject pacman-contrib
 ## Installation
 
 The pacreporter script is contained in only one source file. 
-After installing the requirements, [download the payreporter.py script](src/pacreporter/pacreporter.py), 
+After installing the requirements, [download the pacreporter.py script](src/pacreporter/pacreporter.py), 
 copy the script to somewhere appropriate and make it executable. 
 
 ```
@@ -147,13 +151,13 @@ chmod u+x ~/.local/bin/pacreporter
 ~/.local/bin/pacreporter --help
 
 # Customise
-~/.local/bin/pacreporter --report-dir ~/my_browser_jail -search duckduckgo
+~/.local/bin/pacreporter --report-dir ~/my_browser_jail --search duckduckgo
 
-# Setup as a Plasman job to run at login
+# Setup as a Plasma job to run at login
 ~/.local/bin/pacreporter --install-autostart
 ```
 
 The source also includes `PKGBUILD` and `pyproject.toml` files for those
-who wish to performa a more formal installation.  The PKGBUILD installs 
+who wish to perform a more formal installation.  The PKGBUILD installs 
 pacreporter in the desktop Utilities menu, it can then also be run  
 from the application-launcher.
