@@ -130,7 +130,7 @@ sudo pacman -S python-notify2 python-gobject pacman-contrib
 ## Installation
 
 The pacreporter script is contained in only one source file. 
-After installing the requirements, [download the payreporter.py script](src/pacreporter.py), 
+After installing the requirements, [download the payreporter.py script](src/pacreporter/pacreporter.py), 
 copy the script to somewhere appropriate and make it executable. 
 
 ```
