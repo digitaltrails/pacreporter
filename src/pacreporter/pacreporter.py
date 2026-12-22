@@ -729,7 +729,7 @@ def generate_html(official, aur, ignored_official):
 <h1>{OS_PRETTY_NAME} Update Report - {os.uname().nodename} - {now}</h1>
 {render_banner(official, ignored_official)}
 {render_news(get_arch_news())}
-{table(official, "Official Repository Updates", "official")}
+{table(official, "Pacman Updates", "official")}
 {table(aur, "AUR Updates", "aur")}
 {render_ignored_table(ignored_official)}
 <p class="timestamp">Generated at {now}</p>
