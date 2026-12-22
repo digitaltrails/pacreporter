@@ -44,7 +44,7 @@ NOTIFICATION_TIMEOUT = 5 * 60 * 1000
 
 ARCH_NEWS_URL = "https://archlinux.org/feeds/news/"
 ARCH_NEWS_COUNT = 3  # show the most recent N items
-ARCH_NEWS_DAYS = 14  # only show news newer than this
+ARCH_NEWS_DAYS = 21  # only show news newer than this
 
 
 # Search engine used for release-notes lookups.
@@ -101,8 +101,12 @@ CSS = '''
     .badge.pacnew { background: #2a3b2a; color: #9ece6a; border: 1px solid #9ece6a; }
     .badge.disk   { background: #3b1f1f; color: #f7768e; border: 1px solid #f7768e; }
     .badge.orphan { background: #24283b; color: #7aa2f7; border: 1px solid #3b4261; }
-    .badge.cache  { background: #24283b; color: #565f89; border: 1px solid #3b4261; }
-    .badge.ignored { background: #24283b; color: #565f89; border: 1px solid #3b4261; }
+    .badge.cache  { background: #24283b; color: #c0caf5; border: 1px solid #c0caf5; }
+    .badge.ignored { background: #24283b; color: #c0caf5; border: 1px solid #c0caf5; }
+    .badge.upstream { background: #24283b; color: #9ece6a;
+                  font-size: .75rem; font-weight: 500;
+                  padding: 0 .3rem; border-radius: 3px;
+                  margin-left: .3rem; vertical-align: middle; }
     h2.ignored { color: #565f89; }
     .hint { color: #565f89; font-size: .85rem; font-style: italic;
             margin: .25rem 0 1rem; }
@@ -458,6 +462,10 @@ def reboot_needed(official_updates):
     return False
 
 
+def is_new_upstream_version(u) -> bool:
+    return upstream_version(u["old"]) != upstream_version(u["new"])
+
+
 # ---------------------------------------------------------------------------
 # Change-note fetching (best-effort, short timeout)
 # ---------------------------------------------------------------------------
@@ -476,6 +484,8 @@ def official_change_note(package):
     # pkgbase: strip any split-package suffix is tricky; use package name as-is
     # (for split packages the GitLab repo is named after pkgbase, which usually
     # equals the package name or a prefix; best-effort).
+    if is_new_upstream_version(package):
+        return None  # upstream bump — commit almost certainly upgpkg:, skip
     package_name = package['package']
     encoded = urllib.parse.quote(f"archlinux/packaging/packages/{package_name}", safe="")
     url = (f"https://gitlab.archlinux.org/api/v4/projects/{encoded}"
@@ -670,6 +680,15 @@ def package_name_cell(u):
     return name
 
 
+def version_cell(u):
+    url = search_url(u["package"], u["new"])
+    ver = html.escape(u["new"])
+    link = f'<a href="{url}" target="_blank" rel="noopener">{ver}</a>'
+    if is_new_upstream_version(u):
+        link += ' <span class="badge upstream" title="New upstream version">▲</span>'
+    return link
+
+
 def note_cell(u):
     desc = html.escape(u.get("description") or "")
     note = html.escape(u.get("change_note") or "")
@@ -690,18 +709,16 @@ def generate_html(official, aur, ignored_official):
             name = html.escape(u["package"])
             if u.get("upstream_url"):
                 name = package_name_cell(u)
-            url = search_url(u["package"], u["new"])
             rows.append(
                 f'<tr><td>{name}</td>'
                 f'<td>{html.escape(u["old"])}</td>'
-                f'<td><a href="{url}" target="_blank" rel="noopener">'
-                f'{html.escape(u["new"])}</a></td>'
+                f'<td>{version_cell(u)}</td>'
                 f'<td class="note">{note_cell(u)}</td></tr>'
             )
-        return (f'<h2 class="{cls}">{title} ({len(updates)})</h2>'
-                f'<table><thead><tr><th>Package</th><th>Old</th>'
-                f'<th>New</th><th>Description</th></tr></thead>'
-                f'<tbody>{"".join(rows)}</tbody></table>')
+        return (f'<h2 class="{cls}">{title} ({len(updates)})</h2>\n'
+                f'<table><thead><tr><th>Package</th><th>Old</th>\n'
+                f'<th>New</th><th>Description</th></tr></thead>\n'
+                f'<tbody>{"\n".join(rows)}\n</tbody>\n</table>\n')
 
     return f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="UTF-8">
