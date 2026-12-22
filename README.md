@@ -23,7 +23,7 @@ View a a complete [sample report](https://digitaltrails.github.io/pacreporter/pa
 
 ## Objectives
 
-For Pacman and AUR updates, provide the means to get more in depth
+For Pacman and AUR updates, provide the means to get indepth
 information on what's being changed and why.
 - Provide a summary of both pacman and AUR changes along with
   any relevant arch news.
