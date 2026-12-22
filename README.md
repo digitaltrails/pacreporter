@@ -23,6 +23,8 @@ View a a complete [sample report](https://digitaltrails.github.io/pacreporter/pa
 
 ## Objectives
 
+For Pacman and AUR updates, provide the means to get more in depth
+information on what's being changed and why.
 - Provide a summary of both pacman and AUR changes along with
   any relevant arch news.
 - Describe the purpose of a package, including a link to its upstream provider.
@@ -38,22 +40,29 @@ Mostly vibe-coded using DeepSeek (but always with human in the loop).
 
 ## Features
 
-- **Official updates** via `checkupdates` (safe temporary database) and
+- **Pacman-updates report** via `checkupdates` (safe temporary database) and
   `pacman -Qu` (captures packages held back by `IgnorePkg`, listed in a
   separate dimmed section).
-- **AUR updates** via `paru -Qua` (falls back to `yay -Qua`).
-- **Per-package details**: description from `pacman -Si` / AUR RPC, latest
-  Arch packaging or AUR commit message as a change note (best-effort,
-  network failures degrade to `—`), upstream homepage link on the package
-  name (with description as tooltip), and a Google search link on the new
-  version for release notes.
+- **AUR-updates report** via `paru -Qua` (falls back to `yay -Qua`).
+- **Per-package details**: what it is, why it has been updated.
+  - **Package description** from `pacman -Si` / AUR RPC, latest Arch packaging or 
+    AUR commit message as a change note (best-effort, network failures 
+    degrade to `—`). 
+  - **Upstream homepage-link** on the package-name (with description as tooltip). 
+  - **Search-engine link** on the new package-version to seek upstream
+    version release notes.
 - **Arch News** from `https://archlinux.org/feeds/news/` — items from the
   last 14 days, shown in an amber box at the top of the report.
-- **Banner warnings** badges for pending `.pacnew`/`.pacsave` files, pending kernel
-  updates (reboot required), OS low disk space, ignored packages, pacman cache size,
-  and orphaned packages.
-- **Timestamped reports** in `~/.cache/`, or optinally elsewhere, pruned 
-  to the last 10. A stable `pacreporter.html` symlink always points at the latest.
+- **Banner warnings** badges for:
+  - Pending `.pacnew`/`.pacsave` files.
+  - Pending kernel updates (reboot required),
+  - OS low disk space (/ and /var).
+  - Ignored packages.
+  - Pacman cache size.
+  - Orphaned packages.
+- **Timestamped reports** in `~/.cache/`, or optionally elsewhere, pruned 
+  to the last 10. A stable `pacreporter.html` symlink always points 
+  at the latest.
 - **Desktop notification** with update counts, an ignored count if
   applicable, and a click action that opens the report. Notification
   timeout is 5 minutes.
@@ -142,4 +151,6 @@ chmod u+x ~/.local/bin/pacreporter
 ```
 
 The source also includes `PKGBUILD` and `pyproject.toml` files for those
-who wish to performa a more formal installation.
+who wish to performa a more formal installation.  The PKGBUILD installs 
+pacreporter in the desktop Utilities menu, it can then also be run  
+from the application-launcher.
