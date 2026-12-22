@@ -110,7 +110,7 @@ pacreporter --report-dir ~/Downloads/web
 The autostart entry then carries `--report-dir ~/Downloads/web`, so every login run writes 
 there without the user re-specifying it.
 
-The .desktop autostart file is placed in ~/.config/autostart/ and follow the XDG 
+The .desktop autostart file is placed in `~/.config/autostart/` and follow the XDG 
 Autostart specification.  It likely works across GNOME, XFCE, Cinnamon, and LXQt—not,
 (but has on been tested using KDE Plasma).
 
