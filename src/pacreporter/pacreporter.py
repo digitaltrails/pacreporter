@@ -608,52 +608,73 @@ def generate_html(official, aur, ignored_official):
 # ---------------------------------------------------------------------------
 
 class Notifier:
-    def __init__(self):
+    _URGENCY = {
+        "low": notify2.URGENCY_LOW,
+        "normal": notify2.URGENCY_NORMAL,
+        "critical": notify2.URGENCY_CRITICAL,
+    }
+
+    def __init__(self, app_name: str):
+        notify2.init(app_name, mainloop="glib")
         self.loop = GLib.MainLoop()
-        self._on_click = None
-        self._clicked = False
+        self._ctx = GLib.MainContext.default()
+        self._id = 0
+        self._active_notification = None
 
-    def _action(self, _n, _text):
-        # make _action idempotent — it should only run the click handler once per notification,
-        # regardless of how many times it's invoked (seems to sometimes repeat - maybe due
-        # to replacing the id).
-        if self._clicked:
-            return
-        self._clicked = True
-        if self._on_click:
-            self._on_click()
-        self.loop.quit()
+    def _drain_events(self):
+        while self._ctx.pending():
+            self._ctx.iteration(False)
 
-    def _closed(self, _n):
-        self.loop.quit()
+    def notify(
+        self,
+        summary: str,
+        body: str = "",
+        *,
+        icon: str = "",
+        urgency: str = "normal",
+        timeout: int = 10000,
+        on_click=None,
+    ) -> int:
+        self._drain_events()  # In case user closed previous notification.
 
-    def notify(self, summary, body, *, icon=None, urgency="normal",
-               timeout=10000, on_click=None, replaces_id=0):
-        notify2.init(f"Pacreporter - {OS_PRETTY_NAME}", "glib")
         n = notify2.Notification(summary, message=body, icon=icon)
-        if replaces_id:
-            n.id = replaces_id
+        if self._id:
+            n.id = self._id
 
-        urgency_map = {
-            "low": notify2.URGENCY_LOW,
-            "normal": notify2.URGENCY_NORMAL,
-            "critical": notify2.URGENCY_CRITICAL,
-        }
-        n.set_urgency(urgency_map.get(urgency, notify2.URGENCY_NORMAL))
+        n.set_urgency(self._URGENCY.get(urgency, notify2.URGENCY_NORMAL))
         n.set_timeout(int(timeout))
 
-        if on_click:
-            self._on_click = on_click
-            self._clicked = False  # reset for this notification
-            n.add_action("default", "Open Report", self._action)
-            n.connect("closed", self._closed)
+        clicked = False
+
+        def finish():
+            if self.loop.is_running():
+                self.loop.quit()
+
+        def handle_closed(_n):
+            self._id = 0
+            self._active_notification = None
+            finish()
+
+        def handle_action(_n, _action):
+            nonlocal clicked
+            if not clicked:
+                clicked = True
+                on_click()
+            finish()
+
+        if on_click is not None:
+            n.add_action("default", "Open Report", handle_action)
+
+        n.connect("closed", handle_closed)
+        self._active_notification = n
 
         n.show()
+        self._id = n.id
 
-        if on_click:
+        if on_click is not None:
             self.loop.run()
 
-        return n.id
+        return self._id
 
 
 # ---------------------------------------------------------------------------
@@ -821,11 +842,10 @@ def main():
         remove_autostart()
         return
 
-    notifier = Notifier()
-    notif_id = 0
 
     if not args.no_notifications:
-        notif_id = notifier.notify(
+        notifier = Notifier(f"Pacreporter - {OS_PRETTY_NAME}")
+        notifier.notify(
             summary=f"{OS_PRETTY_NAME} Update Report",
             body="Checking for updates…",
             icon="system-software-update",
@@ -849,13 +869,12 @@ def main():
     aur = get_aur_updates()
 
     if not args.no_notifications:
-        notif_id = notifier.notify(
+        notifier.notify(
             summary=f"{OS_PRETTY_NAME} Update Report",
             body=f"Official: {len(official)} | AUR: {len(aur)}\nFetching details…",
             icon="system-software-update",
             urgency="low",
-            timeout=0,
-            replaces_id=notif_id,
+            timeout=0
         )
 
     fill_change_notes(official, official_change_note)
@@ -904,7 +923,6 @@ def main():
             timeout=NOTIFICATION_TIMEOUT,
             on_click=lambda: subprocess.run(
                 ["xdg-open", str(report_path)], check=False),
-            replaces_id=notif_id,
         )
 
     if args.browse:
