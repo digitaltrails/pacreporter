@@ -10,7 +10,6 @@ of pending official and AUR updates, with per-package descriptions, change
 notes, upstream links, and release-notes search links, plus a desktop
 notification that opens the report when clicked.
 
-
 ### Screenshot and sample report
 
 ![Custom](docs/Screenshot.png?v=1)
@@ -28,18 +27,17 @@ View a complete [sample report](https://digitaltrails.github.io/pacreporter/pacr
 
 For Pacman and AUR updates, provide the means to get indepth
 information on what's being changed and why.
-- Provide a summary of both pacman and AUR changes along with
-  any relevant arch news.
-- Describe the purpose of a package, including a link to its upstream provider.
-- Provide a way to search out the upstream reasons behind the update.
-- Note what's currently being ignored for updates.
-- Provide a way to notify and report on pending updates at login.
+- **Describe what**: provide a way to get the upstream info about a package.
+- **Describe why**: provide a way to search out the reasons for an
+  upstream version bump or package-level version bump.
+- **Note issues**: note update related issues, such as what's currently being 
+  ignored for updates, or whether a reboot will be required.
+- **Promote awareness**: provide the desired information automatically
+  at login, as well as on demand at any time.
 
 Developed and tested in the EndeavourOS environment. It should function
 on any Arch-based distribution with `pacman`, `pacman-contrib`, and an AUR
 helper (`paru` or `yay`).
-
-Mostly vibe-coded using DeepSeek (but always with human in the loop).
 
 ## Features
 
@@ -161,3 +159,8 @@ The source also includes `PKGBUILD` and `pyproject.toml` files for those
 who wish to perform a more formal installation.  The PKGBUILD installs 
 pacreporter in the desktop Utilities menu, it can then also be run  
 from the application-launcher.
+
+## Acknowledgements
+
+Mostly vibe-coded using DeepSeek, but with all code vetted and amended
+by the human in the loop.
