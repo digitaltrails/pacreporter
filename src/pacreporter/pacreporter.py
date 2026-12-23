@@ -14,21 +14,20 @@ import html
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
-import shutil
+import tomllib
 import urllib.error
 import urllib.request
 import xml.etree.ElementTree as ET
-from datetime import datetime, timedelta, timezone
+from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime, timedelta
 from email.utils import parsedate_to_datetime
 from pathlib import Path
-import tomllib  # stdlib, Python 3.11+
 
 import notify2
 from gi.repository import GLib
-
-from concurrent.futures import ThreadPoolExecutor
 
 AUTOSTART_DIR = Path.home() / ".config" / "autostart"
 AUTOSTART_FILE = AUTOSTART_DIR / "pacreporter.desktop"
@@ -120,76 +119,6 @@ DEFAULT_REPORT_DIR = Path.home() / ".cache"
 CONFIG_DIR = Path.home() / ".config" / "pacreporter"
 CONFIG_FILE = CONFIG_DIR / "config.toml"
 
-
-def load_config():
-    """Read config.toml if present. Returns {} on missing/unreadable/invalid."""
-    try:
-        with open(CONFIG_FILE, "rb") as f:
-            return tomllib.load(f)
-    except (OSError, tomllib.TOMLDecodeError):
-        return {}
-
-
-def save_config(**values):
-    """Merge values into config.toml (atomic write)."""
-    existing = load_config()
-    existing.update({k: v for k, v in values.items() if v is not None})
-
-    lines = ["# pacreporter configuration", ""]
-    for key, value in existing.items():
-        if isinstance(value, str):
-            lines.append(f'{key} = "{value}"')
-        elif isinstance(value, bool):
-            lines.append(f"{key} = {'true' if value else 'false'}")
-        else:
-            lines.append(f"{key} = {value}")
-    content = "\n".join(lines) + "\n"
-
-    CONFIG_DIR.mkdir(parents=True, exist_ok=True)
-    tmp = CONFIG_FILE.with_suffix(".toml.tmp")
-    tmp.write_text(content, encoding="utf-8")
-    tmp.replace(CONFIG_FILE)  # atomic on same filesystem
-
-
-def resolve_report_dir(config):
-    cfg = config.get("report_dir")
-    if cfg:
-        return Path(cfg).expanduser().resolve()
-    return DEFAULT_REPORT_DIR
-
-
-def resolve_search(config):
-    cfg = config.get("search")
-    if cfg in SEARCH_ENGINES:
-        return cfg
-    return DEFAULT_SEARCH_ENGINE
-
-
-def search_url(package, version):
-    clean_ver = upstream_version(version)
-    query = f"linux {package} {clean_ver} release notes"
-    return SEARCH_URL.format(query=html.escape(query))
-
-
-def make_report_path(report_dir: Path) -> Path:
-    stamp = datetime.now().strftime("%Y-%m-%d_%H%M%S")
-    return report_dir / f"pacreporter_{stamp}.html"
-
-
-def prune_old_reports(report_dir: Path, keep: int):
-    if keep <= 0:
-        return
-    reports = sorted(
-        report_dir.glob("pacreporter_*.html"),
-        key=lambda p: p.stat().st_mtime,
-        reverse=True,
-    )
-    for old in reports[keep:]:
-        try:
-            old.unlink()
-        except OSError:
-            pass
-
 def read_os_release():
     """Parse /etc/os-release into a dict. Returns {} if unreadable."""
     data = {}
@@ -214,119 +143,10 @@ OS_ID = OS_RELEASE.get("ID", "arch")
 DISK_WARN_GB = 2  # warn below this much free space
 
 
-def disk_space_warnings():
-    """
-    Return a list of (mount, free_gb) for filesystems with less than
-    DISK_WARN_GB free. Empty list if all is well.
-    """
-    warnings = []
-    threshold = DISK_WARN_GB * 1024 ** 3
-    for mount in ("/", "/var"):
-        try:
-            usage = shutil.disk_usage(mount)
-            if usage.free < threshold:
-                warnings.append((mount, usage.free / 1024 ** 3))
-        except OSError:
-            pass
-    return warnings
-
-def orphan_packages():
-    """Return list of orphaned package names."""
-    out = run_cmd(["pacman", "-Qdtq"])
-    return [line.strip() for line in out.splitlines() if line.strip()]
-
-
-def pacman_cache_size():
-    """Return total size of /var/cache/pacman/pkg in bytes, or None."""
-    pkg_dir = Path("/var/cache/pacman/pkg")
-    if not pkg_dir.is_dir():
-        return None
-    total = 0
-    try:
-        for entry in pkg_dir.iterdir():
-            if entry.is_file():
-                try:
-                    total += entry.stat().st_size
-                except OSError:
-                    pass
-    except OSError:
-        return None
-    return total
-
-
-def install_autostart():
-    AUTOSTART_DIR.mkdir(parents=True, exist_ok=True)
-    script = Path(__file__).resolve()
-    interpreter = sys.executable
-
-    if __package__:
-        exec_line = f"{interpreter} -m {__package__}"
-    else:
-        exec_line = f"{interpreter} {script}"
-
-    desktop = f"""[Desktop Entry]
-Type=Application
-Name=Local Pacman+AUR Update Summary
-Comment=Summarize Pacman and AUR updates at login
-Exec={exec_line}
-Icon=system-software-update
-Terminal=false
-Hidden=false
-NoDisplay=false
-X-GNOME-Autostart-enabled=true
-"""
-    AUTOSTART_FILE.write_text(desktop, encoding="utf-8")
-    print(f"Autostart entry written: {AUTOSTART_FILE}")
-    print(f"  Exec: {exec_line}")
-
-def remove_autostart():
-    """Remove the autostart entry if present."""
-    if AUTOSTART_FILE.exists():
-        AUTOSTART_FILE.unlink()
-        print(f"Autostart entry removed: {AUTOSTART_FILE}")
-    else:
-        print(f"No autostart entry found at {AUTOSTART_FILE}")
-
-
 # ---------------------------------------------------------------------------
-# Minimal notifier (inlined from notify_send_local.py)
+# Update/info gathering
 # ---------------------------------------------------------------------------
-class Notifier:
-    def __init__(self):
-        self.loop = GLib.MainLoop()
-        self._on_click = None
 
-    def _action(self, _n, _text):
-        if self._on_click:
-            self._on_click()
-        self.loop.quit()
-
-    def _closed(self, _n):
-        self.loop.quit()
-
-    def notify(self, summary, body, *, icon=None, urgency="normal",
-               timeout=10000, on_click=None):
-        notify2.init(f"{OS_PRETTY_NAME} Update Checker", "glib")
-        n = notify2.Notification(summary, message=body, icon=icon)
-        urgency_map = {
-            "low": notify2.URGENCY_LOW,
-            "normal": notify2.URGENCY_NORMAL,
-            "critical": notify2.URGENCY_CRITICAL,
-        }
-        n.set_urgency(urgency_map.get(urgency, notify2.URGENCY_NORMAL))
-        n.set_timeout(int(timeout))
-        if on_click:
-            self._on_click = on_click
-            n.add_action("default", "Open Report", self._action)
-            n.connect("closed", self._closed)
-        n.show()
-        if on_click:
-            self.loop.run()
-
-
-# ---------------------------------------------------------------------------
-# Update gathering
-# ---------------------------------------------------------------------------
 def run_cmd(cmd):
     try:
         r = subprocess.run(cmd, capture_output=True, text=True,
@@ -376,7 +196,6 @@ def official_meta(package):
     return desc, url
 
 
-
 def aur_meta(package):
     """Return (description, url) from AUR RPC info (one call)."""
     url = f"https://aur.archlinux.org/rpc/v5/info?arg[]={urllib.parse.quote(package)}"
@@ -412,7 +231,6 @@ def get_official_updates():
         u["ignored"] = True
 
     return normal + ignored
-
 
 
 def get_aur_updates():
@@ -466,9 +284,51 @@ def is_new_upstream_version(u) -> bool:
     return upstream_version(u["old"]) != upstream_version(u["new"])
 
 
+def disk_space_warnings():
+    """
+    Return a list of (mount, free_gb) for filesystems with less than
+    DISK_WARN_GB free. Empty list if all is well.
+    """
+    warnings = []
+    threshold = DISK_WARN_GB * 1024 ** 3
+    for mount in ("/", "/var"):
+        try:
+            usage = shutil.disk_usage(mount)
+            if usage.free < threshold:
+                warnings.append((mount, usage.free / 1024 ** 3))
+        except OSError:
+            pass
+    return warnings
+
+
+def orphan_packages():
+    """Return list of orphaned package names."""
+    out = run_cmd(["pacman", "-Qdtq"])
+    return [line.strip() for line in out.splitlines() if line.strip()]
+
+
+def pacman_cache_size():
+    """Return total size of /var/cache/pacman/pkg in bytes, or None."""
+    pkg_dir = Path("/var/cache/pacman/pkg")
+    if not pkg_dir.is_dir():
+        return None
+    total = 0
+    try:
+        for entry in pkg_dir.iterdir():
+            if entry.is_file():
+                try:
+                    total += entry.stat().st_size
+                except OSError:
+                    pass
+    except OSError:
+        return None
+    return total
+
+
 # ---------------------------------------------------------------------------
 # Change-note fetching (best-effort, short timeout)
 # ---------------------------------------------------------------------------
+
 def fetch_url(url, timeout=NET_TIMEOUT):
     """GET url, return bytes or None on any failure."""
     try:
@@ -561,7 +421,7 @@ def get_arch_news(limit=ARCH_NEWS_COUNT, days=ARCH_NEWS_DAYS):
     except ET.ParseError:
         return None
 
-    cutoff = datetime.now(timezone.utc) - timedelta(days=days)
+    cutoff = datetime.now(UTC) - timedelta(days=days)
 
     news = []
     for item in root.findall("./channel/item"):
@@ -585,10 +445,10 @@ def get_arch_news(limit=ARCH_NEWS_COUNT, days=ARCH_NEWS_DAYS):
 
     return news
 
+
 # ---------------------------------------------------------------------------
 # HTML report
 # ---------------------------------------------------------------------------
-
 
 def render_banner(official, ignored_official):
     bits = []
@@ -634,6 +494,12 @@ def render_news(news):
     )
     return (f'<div class="news"><h3>Arch News (last {ARCH_NEWS_DAYS} days)</h3>'
             f'<ul>{items}</ul></div>')
+
+
+def search_url(package, version):
+    clean_ver = upstream_version(version)
+    query = f"linux {package} {clean_ver} release notes"
+    return SEARCH_URL.format(query=html.escape(query))
 
 
 def render_ignored_table(updates):
@@ -734,8 +600,11 @@ def generate_html(official, aur, ignored_official):
 {render_ignored_table(ignored_official)}
 <p class="timestamp">Generated at {now}</p>
 </body></html>"""
+
+
 # ---------------------------------------------------------------------------
 # Notifications
+# Minimal notifier (inlined from notify_send_local.py)
 # ---------------------------------------------------------------------------
 
 class Notifier:
@@ -780,8 +649,114 @@ class Notifier:
 
 
 # ---------------------------------------------------------------------------
+# XDG Autostart install/remove
+# ---------------------------------------------------------------------------
+
+def install_autostart():
+    AUTOSTART_DIR.mkdir(parents=True, exist_ok=True)
+    script = Path(__file__).resolve()
+    interpreter = sys.executable
+
+    if __package__:
+        exec_line = f"{interpreter} -m {__package__}"
+    else:
+        exec_line = f"{interpreter} {script}"
+
+    desktop = f"""[Desktop Entry]
+Type=Application
+Name=Local Pacman+AUR Update Summary
+Comment=Summarize Pacman and AUR updates at login
+Exec={exec_line}
+Icon=system-software-update
+Terminal=false
+Hidden=false
+NoDisplay=false
+X-GNOME-Autostart-enabled=true
+"""
+    AUTOSTART_FILE.write_text(desktop, encoding="utf-8")
+    print(f"Autostart entry written: {AUTOSTART_FILE}")
+    print(f"  Exec: {exec_line}")
+
+def remove_autostart():
+    """Remove the autostart entry if present."""
+    if AUTOSTART_FILE.exists():
+        AUTOSTART_FILE.unlink()
+        print(f"Autostart entry removed: {AUTOSTART_FILE}")
+    else:
+        print(f"No autostart entry found at {AUTOSTART_FILE}")
+
+# ---------------------------------------------------------------------------
+# Config related
+# ---------------------------------------------------------------------------
+
+def load_config():
+    """Read config.toml if present. Returns {} on missing/unreadable/invalid."""
+    try:
+        with open(CONFIG_FILE, "rb") as f:
+            return tomllib.load(f)
+    except (OSError, tomllib.TOMLDecodeError):
+        return {}
+
+
+def save_config(**values):
+    """Merge values into config.toml (atomic write)."""
+    existing = load_config()
+    existing.update({k: v for k, v in values.items() if v is not None})
+
+    lines = ["# pacreporter configuration", ""]
+    for key, value in existing.items():
+        if isinstance(value, str):
+            lines.append(f'{key} = "{value}"')
+        elif isinstance(value, bool):
+            lines.append(f"{key} = {'true' if value else 'false'}")
+        else:
+            lines.append(f"{key} = {value}")
+    content = "\n".join(lines) + "\n"
+
+    CONFIG_DIR.mkdir(parents=True, exist_ok=True)
+    tmp = CONFIG_FILE.with_suffix(".toml.tmp")
+    tmp.write_text(content, encoding="utf-8")
+    tmp.replace(CONFIG_FILE)  # atomic on same filesystem
+
+
+def resolve_report_dir(config):
+    cfg = config.get("report_dir")
+    if cfg:
+        return Path(cfg).expanduser().resolve()
+    return DEFAULT_REPORT_DIR
+
+
+def resolve_search_engine(config):
+    cfg = config.get("search")
+    if cfg in SEARCH_ENGINES:
+        return cfg
+    return DEFAULT_SEARCH_ENGINE
+
+
+def make_report_path(report_dir: Path) -> Path:
+    stamp = datetime.now().strftime("%Y-%m-%d_%H%M%S")
+    return report_dir / f"pacreporter_{stamp}.html"
+
+
+def prune_old_reports(report_dir: Path, keep: int):
+    if keep <= 0:
+        return
+    reports = sorted(
+        report_dir.glob("pacreporter_*.html"),
+        key=lambda p: p.stat().st_mtime,
+        reverse=True,
+    )
+    for old in reports[keep:]:
+        try:
+            old.unlink()
+        except OSError:
+            pass
+
+
+# ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
+
 def main():
 
     parser = argparse.ArgumentParser(
@@ -851,7 +826,7 @@ def main():
         )
 
     report_dir = resolve_report_dir(config)
-    search_engine = resolve_search(config)
+    search_engine = resolve_search_engine(config)
 
     global SEARCH_URL
     SEARCH_URL = SEARCH_ENGINES[search_engine]
@@ -924,8 +899,6 @@ def main():
             replaces_id=notif_id,
         )
 
-
-
     if args.browse:
         subprocess.run(
             ["xdg-open", str(report_path)], check=False)
@@ -934,7 +907,7 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except Exception as e:
+    except Exception:
         import traceback
         log = LOG_PATH
         log.write_text(traceback.format_exc(), encoding="utf-8")
