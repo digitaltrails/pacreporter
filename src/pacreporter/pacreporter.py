@@ -611,8 +611,15 @@ class Notifier:
     def __init__(self):
         self.loop = GLib.MainLoop()
         self._on_click = None
+        self._clicked = False
 
     def _action(self, _n, _text):
+        # make _action idempotent — it should only run the click handler once per notification,
+        # regardless of how many times it's invoked (seems to sometimes repeat - maybe due
+        # to replacing the id).
+        if self._clicked:
+            return
+        self._clicked = True
         if self._on_click:
             self._on_click()
         self.loop.quit()
@@ -637,6 +644,7 @@ class Notifier:
 
         if on_click:
             self._on_click = on_click
+            self._clicked = False  # reset for this notification
             n.add_action("default", "Open Report", self._action)
             n.connect("closed", self._closed)
 
