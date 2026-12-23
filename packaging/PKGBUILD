@@ -13,6 +13,9 @@ depends=(
   'pacman-contrib'
 )
 optdepends=(
+  'noto-fonts-emoji: for color warning emoji rendering (⚠️)'
+  'noto-fonts: for monochrome symbol fallback (☛)'
+  'ttf-dejavu: alternative monochrome symbol fallback (☛)'
 )
 makedepends=(
   'python-build'

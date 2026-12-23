@@ -875,13 +875,12 @@ def main():
     except OSError:
         pass
 
-    print(f"Official: {len(official)} | AUR: {len(aur)}")
+    print(f"Pacman: {len(official)} | AUR: {len(aur)}")
     print(f"Report: {report_path}")
 
-    body = (f"Official: {len(official)} | AUR: {len(aur)}\n"
-            f"Click to open report")
-
     if not args.no_notifications:
+
+        body = (f"Pacman: {len(official)} | AUR: {len(aur)}")
         flags = []
         if reboot_needed(official):
             flags.append("reboot needed")
@@ -894,7 +893,8 @@ def main():
         if ignored_official:
             flags.append(f"{len(ignored_official)} ignored")
         if flags:
-            body += "\n⚑ " + " · ".join(flags)
+            body += "\n⚠️ " + " · ".join(flags)
+        body += f"\n☛ Click to open report"
 
         notifier.notify(
             summary=f"{OS_PRETTY_NAME} Update Report",
