@@ -659,7 +659,8 @@ class Notifier:
             nonlocal clicked
             if not clicked:
                 clicked = True
-                on_click()
+                if on_click:
+                    on_click()
             finish()
 
         if on_click is not None:
