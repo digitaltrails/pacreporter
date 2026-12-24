@@ -29,6 +29,8 @@ from pathlib import Path
 import notify2
 from gi.repository import GLib
 
+PACREPORTER_VERSION="1.0.0"
+
 AUTOSTART_DIR = Path.home() / ".config" / "autostart"
 AUTOSTART_FILE = AUTOSTART_DIR / "pacreporter.desktop"
 
@@ -598,7 +600,9 @@ def generate_html(official, aur, ignored_official):
 {table(official, "Pacman Updates", "official")}
 {table(aur, "AUR Updates", "aur")}
 {render_ignored_table(ignored_official)}
-<p class="timestamp">Generated at {now}</p>
+<p class="timestamp">Generated at {now}<br/>
+<a href="https://github.com/digitaltrails/pacreporter" target="_blank" rel="noopener noreferrer">pacreporter {PACREPORTER_VERSION}<a>
+</p>
 </body></html>"""
 
 
