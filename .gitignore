@@ -9,3 +9,4 @@
 /packaging/pkg/
 /packaging/src/
 /src/pacreporter.egg-info/
+.idea/
