@@ -7,19 +7,20 @@ SPDX-License-Identifier: GPL-2.0-or-later
 
 Pacman and AUR update summary: generates a timestamped HTML report
 for reviewing the ___what and why___ of pending official and AUR updates. The report
-includes per-package descriptions, change notes, upstream links, and release-notes search 
-links, plus a desktop notification that opens the report when clicked.
+includes per-package descriptions, change notes, upstream links, and release-notes 
+search-links. Designed to run at login with an on-completion desktop-notification 
+that opens the report when clicked.
 
 ### Screenshot and sample report
 
 ![Custom](docs/Screenshot.png?v=1)
 
-1. Warning badges.
-2. Click on a news item to goto the Arch News page.
-3. Click on a package name to goto the package's upstream URL.
-4. Click on the new version number to perform a web search to discover what's in this new version.
-5. Upstream version change indicator.
-6. Packages held back by `IgnorePkg` options in `/etc/pacman.conf`.
+1. Warning badges for reboot-required, low disk-space and more.
+2. Arch news headlines with links to the full Arch News item.
+3. Package-name link to the package's upstream URL.
+4. Package new version-number link to search for upstream release-notes.
+5. Package upstream version change indicator.
+6. Report packages held back by `IgnorePkg` options in `/etc/pacman.conf`.
 
 View a complete [sample report](https://digitaltrails.github.io/pacreporter/pacreporter_sample.html).
 
