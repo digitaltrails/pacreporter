@@ -6,7 +6,7 @@ SPDX-License-Identifier: GPL-2.0-or-later
 # pacreporter - pacman and AUR update reporter
 
 Pacman and AUR update summary: generates a timestamped HTML report
-for determing the ___what and why___ of pending official and AUR updates. The report
+for reviewing the ___what and why___ of pending official and AUR updates. The report
 includes per-package descriptions, change notes, upstream links, and release-notes search 
 links, plus a desktop notification that opens the report when clicked.
 
