@@ -735,9 +735,9 @@ def install_desktop():
     interpreter = sys.executable
 
     if __package__:
-        exec_line = f"{interpreter} -m {__package__} --browse"
+        exec_line = f"{interpreter} -m {__package__}"
     else:
-        exec_line = f"{interpreter} {script} --browse"
+        exec_line = f"{interpreter} {script}"
 
     desktop = f"""[Desktop Entry]
 Type=Application
