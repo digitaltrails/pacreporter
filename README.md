@@ -102,12 +102,9 @@ pacreporter --help
 
 Override the report location for a jailed browser:
 ```bash
-# Report with desktop notification - option value persists for future runs
+# Report with desktop notification, --report-dir value persists for future runs
 pacreporter --report-dir ~/Downloads/web
 ```
-
-The autostart entry then carries `--report-dir ~/Downloads/web`, so every login run writes 
-there without the user re-specifying it.
 
 The .desktop autostart file is placed in `~/.config/autostart/` and follow the XDG 
 Autostart specification.  It likely works across GNOME, XFCE, Cinnamon, and LXQt—not,
