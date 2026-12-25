@@ -719,6 +719,49 @@ def remove_autostart():
     else:
         print(f"No autostart entry found at {AUTOSTART_FILE}")
 
+
+
+# ---------------------------------------------------------------------------
+# XDG desktop install/remove
+# ---------------------------------------------------------------------------
+
+DESKTOP_DIR = Path.home() / ".local" / "share" / "applications"
+DESKTOP_FILE = DESKTOP_DIR / "pacreporter.desktop"
+
+def install_desktop():
+    """Write an XDG application entry so pacreporter appears in the menu."""
+    DESKTOP_DIR.mkdir(parents=True, exist_ok=True)
+    script = Path(__file__).resolve()
+    interpreter = sys.executable
+
+    if __package__:
+        exec_line = f"{interpreter} -m {__package__} --browse"
+    else:
+        exec_line = f"{interpreter} {script} --browse"
+
+    desktop = f"""[Desktop Entry]
+Type=Application
+Name=Pacreporter
+Comment=Generate an update report for pacman and AUR
+Exec={exec_line}
+Icon=system-software-update
+Terminal=false
+Categories=System;Utility;
+Keywords=update;pacman;aur;report;
+StartupNotify=false
+"""
+    DESKTOP_FILE.write_text(desktop, encoding="utf-8")
+    print(f"Desktop entry written: {DESKTOP_FILE}")
+    print(f"  Exec: {exec_line}")
+
+
+def remove_desktop():
+    if DESKTOP_FILE.exists():
+        DESKTOP_FILE.unlink()
+        print(f"Desktop entry removed: {DESKTOP_FILE}")
+    else:
+        print(f"No desktop entry found at {DESKTOP_FILE}")
+
 # ---------------------------------------------------------------------------
 # Config related
 # ---------------------------------------------------------------------------
@@ -806,6 +849,15 @@ def main():
     )
 
     parser.add_argument(
+        "--install-desktop", action="store_true",
+        help="Write an XDG application entry so pacreporter appears in the menu, then exit."
+    )
+    parser.add_argument(
+        "--remove-desktop", action="store_true",
+        help="Remove the application entry and exit."
+    )
+
+    parser.add_argument(
         "--no-notifications", action="store_true",
         help="Do not issue any desktop notifications."
     )
@@ -845,6 +897,13 @@ def main():
         return
     if args.remove_autostart:
         remove_autostart()
+        return
+
+    if args.install_desktop:
+        install_desktop()
+        return
+    if args.remove_desktop:
+        remove_desktop()
         return
 
 

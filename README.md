@@ -73,7 +73,7 @@ helper (`paru` or `yay`).
 ## Usage
 
 ```
-usage: pacreporter [-h] [--install-autostart] [--remove-autostart] [--no-notifications] [--browse] [--report-dir DIR] [--search ENGINE]
+usage: pacreporter.py [-h] [--install-autostart] [--remove-autostart] [--install-desktop] [--remove-desktop] [--no-notifications] [--browse] [--report-dir DIR] [--search ENGINE]
 
 Pacman+AUR update summary: HTML report + desktop notification
 
@@ -81,11 +81,12 @@ options:
   -h, --help           show this help message and exit
   --install-autostart  Write a XDG autostart/login entry for this script and exit.
   --remove-autostart   Remove the autostart entry and exit.
+  --install-desktop    Write an XDG application entry so pacreporter appears in the menu, then exit.
+  --remove-desktop     Remove the application entry and exit.
   --no-notifications   Do not issue any desktop notifications.
   --browse             Open the report in the default web browser (optionally combine with --no-notifications).
   --report-dir DIR     Directory to write reports into (default: ~/.cache) (value persists for subsequent runs).
-  --search ENGINE      Search engine for release-notes links (brave, duckduckgo, google; default: google) (value persists for subsequent runs).                                  
-```
+  --search ENGINE      Search engine for release-notes links (brave, duckduckgo, google; default: google) (value persists for subsequent runs).```
 
 Default (report in ~/.cache):
 
