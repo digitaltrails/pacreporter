@@ -524,7 +524,7 @@ def render_ignored_table(updates):
             f'<div class="changenote">{note}</div></td></tr>'
         )
     return (
-        f'<h2 class="ignored">Ignored Official Updates ({len(updates)})</h2>'
+        f'<h2 class="ignored">Ignored Pacman Updates ({len(updates)})</h2>'
         f'<p class="hint">Held back by IgnorePkg in pacman.conf — '
         f'will not be installed by pacman -Syu.</p>'
         f'<table class="dim"><thead><tr><th>Package</th><th>Old</th>'
