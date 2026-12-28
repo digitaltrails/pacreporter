@@ -268,15 +268,18 @@ def reboot_needed(official_updates):
     """
     # Signal 1: a kernel update is pending
     kernel_pkgs = {"linux", "linux-lts", "linux-zen", "linux-hardened"}
-    if any(u["package"] in kernel_pkgs for u in official_updates):
+    reboot_due_to = [u for u in official_updates if u["package"] in kernel_pkgs]
+    if reboot_due_to:
+        print(f'Reboot needed: a kernel update is pending: {reboot_due_to}')
         return True
 
-    # Signal 2: running kernel not among installed module trees
+    # Signal 2: running kernel not among installed module trees (installed but not yet booted)
     running = os.uname().release
     modules_dir = Path("/usr/lib/modules")
     if modules_dir.is_dir():
         installed = [p.name for p in modules_dir.iterdir() if p.is_dir()]
         if installed and running not in installed:
+            print(f'Reboot  needed: installed kernel module not yet booted: {installed}')
             return True
 
     return False
