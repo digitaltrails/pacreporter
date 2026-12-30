@@ -123,6 +123,29 @@ report_dir = "/home/michael/Downloads/web"
 search = "duckduckgo"
 ```
 
+### Custom news feeds
+
+Arch News is always included by default. On EndeavourOS, the forum's
+"Important notifications" and "Announcements" feed is also included. 
+You can add feeds, or modify/remove the built-ins, with a `[[news_feeds]]` 
+array in `~/.config/pacreporter/config.toml`.
+
+A config entry whose `key` matches a built-in feed **replaces** that
+feed entirely — including its `platforms` setting. For example:
+
+```toml
+[[news_feeds]]
+key = "endeavouros-important-notifications"
+feed_url = "https://forum.endeavouros.com/c/important-notifications/125.rss"
+site_link = "https://forum.endeavouros.com/c/important-notifications/125"
+title = "EndeavourOS - Important Notifications"
+max_items = 5
+max_days = 300
+platforms = ["endeavouros"]
+```
+
+A feed can be disabled by specifying an empty `feed_url`.
+
 ## Requirements
 
 Arch / EndeavourOS packages:
@@ -130,7 +153,7 @@ Arch / EndeavourOS packages:
 ```bash
 sudo pacman -S python-notify2 python-gobject pacman-contrib
 ```
-`
+
 ## Installation
 
 The pacreporter script is contained in only one source file. 

@@ -46,27 +46,31 @@ NOTIFICATION_TIMEOUT = 5 * 60 * 1000
 @dataclass
 class NewsFeed:
     key: str
+    os_id: str
     feed_url: str
     site_link: str
     title: str = ""
     max_items: int = 10
     max_days: int = 21
-    compulsory: bool = False
+    universal: bool = False
     
 NEWS_FEEDS = [
     NewsFeed(key="arch",
+             os_id="arch",
              feed_url="https://archlinux.org/feeds/news/",
              site_link="https://archlinux.org/news/",
              title="Arch",
-             compulsory=True),
-    NewsFeed(key="endeavouros",
+             universal=True),
+    NewsFeed(key="endeavouros-important-notifications",
+             os_id="endeavouros",
              feed_url="https://forum.endeavouros.com/c/important-notifications/125.rss",
              site_link="https://forum.endeavouros.com/c/important-notifications/125",
              title="EndeavourOS - Important Notifications"),
-    NewsFeed(key="endeavouros",
+    NewsFeed(key="endeavouros-announcements",
+             os_id="endeavouros",
              feed_url="https://forum.endeavouros.com/c/announcements.rss",
              site_link="https://forum.endeavouros.com/c/announcements",
-             title="EndeavourOS -Announcements"),
+             title="EndeavourOS - Announcements"),
 ]
 
 @dataclass
@@ -438,6 +442,44 @@ def _parse_rss_date(text):
     except (TypeError, ValueError):
         return None
 
+def resolve_news_feeds(config):
+
+    for feed in NEWS_FEEDS:
+        print(f"Default feed: {feed}")
+
+    feeds = {feed.key:feed for feed in NEWS_FEEDS}  # copy so we don't mutate the default
+
+    for f in config.get("news_feeds", []):
+        if not isinstance(f, dict) or not f.get("key"):
+            continue
+        key = str(f["key"])
+
+        if f.get("enabled", True) is False:
+            feeds.pop(key, None)
+            continue
+
+        if not f.get("feed_url"):
+            print(f"Config file feed definition {f["key"]} lacks a feed_url - skipping it.")
+            continue
+        try:
+            feed = NewsFeed(
+                key=key,
+                os_id=str(f.get("os_id") or key),
+                title=str(f.get("title") or key),
+                feed_url=str(f["feed_url"]),
+                site_link=str(f.get("site_link") or f["feed_url"]),
+                max_items=int(f.get("max_items", 10)),
+                max_days=(f.get("max_days", 21)),
+                universal=bool(f.get("universal", True)),
+            )
+            print(f"Config feed definition {key}: {feed}")
+            if key in feeds:
+                print(f"Config feed definition {key} replaced default definition.")
+            feeds[key] = feed
+        except (TypeError, ValueError):
+            continue
+    return list(feeds.values())
+
 
 def get_news_feed(news_feed: NewsFeed):
     """
@@ -534,7 +576,7 @@ def render_news(news: list[NewsItem], truncated, news_feed: NewsFeed):
     if truncated:
         more = ('<li class="news-more">'
                 f'<a href="{news_feed.site_link}" target="_blank" '
-                f'rel="noopener">More {news_feed.key} News →</a></li>')
+                f'rel="noopener">More {news_feed.title if news_feed.title else news_feed.key} News →</a></li>')
 
 
     return (f'<div class="news"><h3>{news_feed.title if news_feed.title else news_feed.key} News (last {news_feed.max_days} days)</h3>'
@@ -609,7 +651,7 @@ def note_cell(u):
     )
 
 
-def generate_html(official, aur, ignored_official):
+def generate_html(official, aur, ignored_official, feeds):
     now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
     hostname = os.uname().nodename
@@ -641,7 +683,7 @@ def generate_html(official, aur, ignored_official):
 </style></head><body>
 <h1>{OS_PRETTY_NAME} Update Report - {hostname} - {now}</h1>
 {render_banner(official, ignored_official)}
-{''.join([render_news(*get_news_feed(news_feed), news_feed=news_feed) for news_feed in NEWS_FEEDS if news_feed.compulsory or news_feed.key == OS_ID])}
+{''.join([render_news(*get_news_feed(news_feed), news_feed=news_feed) for news_feed in feeds if news_feed.universal or news_feed.os_id == OS_ID])}
 {table(official, "Pacman Updates", "official")}
 {table(aur, "AUR Updates", "aur")}
 {render_ignored_table(ignored_official)}
@@ -964,6 +1006,7 @@ def main():
 
     report_dir = resolve_report_dir(config)
     search_engine = resolve_search_engine(config)
+    feeds = resolve_news_feeds(config)
 
     global SEARCH_URL
     SEARCH_URL = SEARCH_ENGINES[search_engine]
@@ -992,7 +1035,8 @@ def main():
 
     report_dir.mkdir(parents=True, exist_ok=True)
     report_path = make_report_path(report_dir)
-    report_path.write_text(generate_html(official, aur, ignored_official), encoding="utf-8")
+
+    report_path.write_text(generate_html(official, aur, ignored_official, feeds), encoding="utf-8")
     prune_old_reports(report_dir, REPORT_KEEP)
 
     latest = report_dir / "pacreporter.html"
