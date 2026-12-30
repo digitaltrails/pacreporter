@@ -22,6 +22,7 @@ import urllib.error
 import urllib.request
 import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from email.utils import parsedate_to_datetime
 from pathlib import Path
@@ -42,11 +43,37 @@ NET_TIMEOUT = 3  # seconds per request
 
 NOTIFICATION_TIMEOUT = 5 * 60 * 1000
 
+@dataclass
+class NewsFeed:
+    key: str
+    feed_url: str
+    site_link: str
+    title: str = ""
+    max_items: int = 10
+    max_days: int = 21
+    compulsory: bool = False
+    
+NEWS_FEEDS = [
+    NewsFeed(key="arch",
+             feed_url="https://archlinux.org/feeds/news/",
+             site_link="https://archlinux.org/news/",
+             title="Arch",
+             compulsory=True),
+    NewsFeed(key="endeavouros",
+             feed_url="https://forum.endeavouros.com/c/important-notifications/125.rss",
+             site_link="https://forum.endeavouros.com/c/important-notifications/125",
+             title="EndeavourOS - Important Notifications"),
+    NewsFeed(key="endeavouros",
+             feed_url="https://forum.endeavouros.com/c/announcements.rss",
+             site_link="https://forum.endeavouros.com/c/announcements",
+             title="EndeavourOS -Announcements"),
+]
 
-ARCH_NEWS_URL = "https://archlinux.org/feeds/news/"
-ARCH_NEWS_COUNT = 3  # show the most recent N items
-ARCH_NEWS_DAYS = 21  # only show news newer than this
-
+@dataclass
+class NewsItem:
+    title: str
+    link: str
+    date: datetime
 
 # Search engine used for release-notes lookups.
 # {query} is replaced with the URL-encoded search term.
@@ -141,6 +168,7 @@ def read_os_release():
 OS_RELEASE = read_os_release()
 OS_PRETTY_NAME = OS_RELEASE.get("PRETTY_NAME", "Arch Linux")
 OS_ID = OS_RELEASE.get("ID", "arch")
+print(OS_ID)
 
 DISK_WARN_GB = 2  # warn below this much free space
 
@@ -411,14 +439,15 @@ def _parse_rss_date(text):
         return None
 
 
-def get_arch_news(limit=ARCH_NEWS_COUNT, days=ARCH_NEWS_DAYS):
+def get_news_feed(news_feed: NewsFeed):
     """
     Fetch recent Arch news from the RSS feed.
     Returns:
       - list of {"title", "link", "date"} dicts (possibly empty)
       - None on network/parse failure
     """
-    data = fetch_url(ARCH_NEWS_URL)
+    truncated = False
+    data = fetch_url(news_feed.feed_url)
     if not data:
         return None
     try:
@@ -426,7 +455,7 @@ def get_arch_news(limit=ARCH_NEWS_COUNT, days=ARCH_NEWS_DAYS):
     except ET.ParseError:
         return None
 
-    cutoff = datetime.now(UTC) - timedelta(days=days)
+    cutoff = datetime.now(UTC) - timedelta(days=news_feed.max_days)
 
     news = []
     for item in root.findall("./channel/item"):
@@ -444,11 +473,13 @@ def get_arch_news(limit=ARCH_NEWS_COUNT, days=ARCH_NEWS_DAYS):
         if dt is not None and dt < cutoff:
             continue
 
-        news.append({"title": title, "link": link, "date": dt})
-        if len(news) >= limit:
+        news.append(NewsItem(title, link, dt))
+
+        if len(news) >= news_feed.max_items:
+            truncated = True
             break
 
-    return news
+    return news, truncated
 
 
 # ---------------------------------------------------------------------------
@@ -484,21 +515,30 @@ def render_banner(official, ignored_official):
         return ""
     return f'<div class="banner">{"".join(bits)}</div>'
 
-def render_news(news):
+def render_news(news: list[NewsItem], truncated, news_feed: NewsFeed):
     if news is None:
-        return '<div class="news warn">Arch news unavailable (network/parse error)</div>'
+        return f'<div class="news warn">{news_feed.key} news unavailable (network/parse error)</div>'
     if not news:
         return ''  # nothing recent; omit the section entirely
-    items = "".join(
-        f'<li><a href="{html.escape(n["link"], quote=True)}" '
-        f'target="_blank" rel="noopener">{html.escape(n["title"])}</a>'
-        + (f' <span class="news-date">{n["date"].strftime("%Y-%m-%d")}</span>'
-           if n["date"] else '')
+
+    items_text = "".join(
+        f'<li><a href="{n.link}" '
+        f'target="_blank" rel="noopener">{html.escape(n.title)}</a>'
+        + (f' <span class="news-date">{n.date.strftime("%Y-%m-%d")}</span>'
+           if n.date else '')
         + '</li>'
-        for n in news
+        for n in news if n is not None
     )
-    return (f'<div class="news"><h3>Arch News (last {ARCH_NEWS_DAYS} days)</h3>'
-            f'<ul>{items}</ul></div>')
+
+    more = ""
+    if truncated:
+        more = ('<li class="news-more">'
+                f'<a href="{news_feed.site_link}" target="_blank" '
+                f'rel="noopener">More {news_feed.key} News →</a></li>')
+
+
+    return (f'<div class="news"><h3>{news_feed.title if news_feed.title else news_feed.key} News (last {news_feed.max_days} days)</h3>'
+            f'<ul>{items_text}{more}</ul></div>')
 
 
 def search_url(package, version):
@@ -572,6 +612,8 @@ def note_cell(u):
 def generate_html(official, aur, ignored_official):
     now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
+    hostname = os.uname().nodename
+
     def table(updates, title, cls):
         if not updates:
             return f'<h2 class="{cls}">{title}</h2><p class="empty">No updates.</p>'
@@ -593,13 +635,13 @@ def generate_html(official, aur, ignored_official):
 
     return f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="UTF-8">
-<title>{OS_PRETTY_NAME} Update Report - {os.uname().nodename} - {now}</title>
+<title>{OS_PRETTY_NAME} Update Report - {hostname} - {now}</title>
 <style>
   {CSS}
 </style></head><body>
-<h1>{OS_PRETTY_NAME} Update Report - {os.uname().nodename} - {now}</h1>
+<h1>{OS_PRETTY_NAME} Update Report - {hostname} - {now}</h1>
 {render_banner(official, ignored_official)}
-{render_news(get_arch_news())}
+{''.join([render_news(*get_news_feed(news_feed), news_feed=news_feed) for news_feed in NEWS_FEEDS if news_feed.compulsory or news_feed.key == OS_ID])}
 {table(official, "Pacman Updates", "official")}
 {table(aur, "AUR Updates", "aur")}
 {render_ignored_table(ignored_official)}
