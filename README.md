@@ -132,11 +132,25 @@ python src/pacreporter/pacreporter.py --create-config
 python src/pacreporter/pacreporter.py --search duckduckgo --report-dir=/home/michael/Downloads/web --create-config
 ```
 
+### Info/warning badges
+
+The heading of the report may feature the following informational/warning badges
+to assist with deciding whether a system is a good state for an update.
+
+- **reboot**: Proposed updates or previously applied updates require a reboot.
+- **pacnew**: There are .pacnew files that need attending to (run `pacdiff`).
+- **orphan**: There are orphaned packages.
+- **disk**: OS disk space seems quite full.
+- **cache**: A large amount of pacman cache is in use.
+- **ignored**: Some packages are set to be ignored for updates.
+
 ### News feeds
 
-News feeds can be retrieved to extract recent headline items.
-Arch News is "universal" and is always consulted. On EndeavourOS, the forum's
-"Important notifications" and "Announcements" feed is also consulted. 
+The report will retrieve recent headline-items from update related news-feeds. 
+The Arch news-feed is "universal" and is always consulted. On EndeavourOS, the 
+forum's "Important notifications" and "Announcements" feeds are also consulted. 
+
+![Custom](docs/Screenshot_feeds.png?v=1)
 
 You can add feeds, or modify/remove the built-ins, with a `[[news_feeds]]` 
 array in `~/.config/pacreporter/config.toml`.  You can use the `--create-config` 
@@ -171,7 +185,7 @@ sudo pacman -S python-notify2 python-gobject pacman-contrib
 
 ## Installation
 
-The pacreporter script is contained in only one source file. 
+The `pacreporter` script is contained in only one source file. 
 After installing the requirements, [download the pacreporter.py script](src/pacreporter/pacreporter.py), 
 copy the script to somewhere appropriate and make it executable. 
 
@@ -186,15 +200,18 @@ chmod u+x ~/.local/bin/pacreporter
 ~/.local/bin/pacreporter --help
 
 # Customise
-~/.local/bin/pacreporter --report-dir ~/my_browser_jail --search duckduckgo
+~/.local/bin/pacreporter --report-dir ~/my_browser_jail --search duckduckgo --create-config
 
-# Setup as a Plasma job to run at login
+# Install as desktop application in the application menu
+~/.local/bin/pacreporter --install-desktop
+
+# Setup as a Plasma/XDE job to run at login
 ~/.local/bin/pacreporter --install-autostart
 ```
 
 The source also includes `PKGBUILD` and `pyproject.toml` files for those
 who wish to perform a more formal installation.  The PKGBUILD installs 
-pacreporter in the desktop Utilities menu, it can then also be run  
+`pacreporter` in the desktop Utilities menu, it can then also be run
 from the application-launcher.
 
 ## Acknowledgements
