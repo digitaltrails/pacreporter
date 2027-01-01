@@ -73,7 +73,7 @@ helper (`paru` or `yay`).
 ## Usage
 
 ```
-usage: pacreporter.py [-h] [--install-autostart] [--remove-autostart] [--install-desktop] [--remove-desktop] [--no-notifications] [--browse] [--report-dir DIR] [--search ENGINE]
+usage: pacreporter.py [-h] [--install-autostart] [--remove-autostart] [--install-desktop] [--remove-desktop] [--create-config] [--no-notifications] [--browse] [--report-dir DIR] [--search ENGINE]
 
 Pacman+AUR update summary: HTML report + desktop notification
 
@@ -83,11 +83,11 @@ options:
   --remove-autostart   Remove the autostart entry and exit.
   --install-desktop    Write an XDG application entry so pacreporter appears in the menu, then exit.
   --remove-desktop     Remove the application entry and exit.
+  --create-config      Write the current configuration to config.toml and exit.
   --no-notifications   Do not issue any desktop notifications.
   --browse             Open the report in the default web browser (optionally combine with --no-notifications).
   --report-dir DIR     Directory to write reports into (default: ~/.cache) (value persists for subsequent runs).
-  --search ENGINE      Search engine for release-notes links (brave, duckduckgo, google; default: google) (value persists for subsequent runs).```
-
+  --search ENGINE      Search engine for release-notes links (brave, duckduckgo, google; default: google) (value persists for subsequent runs).
 Default (report in ~/.cache):
 
 ```bash
@@ -123,12 +123,24 @@ report_dir = "/home/michael/Downloads/web"
 search = "duckduckgo"
 ```
 
-### Custom news feeds
+A complete customizable config file, including news feed options, can be created by `--create-config`:
 
-Arch News is always included by default. On EndeavourOS, the forum's
-"Important notifications" and "Announcements" feed is also included. 
+```bash
+# New config file with all the defaults:
+python src/pacreporter/pacreporter.py --create-config
+# New config file pre-filling search and report-dir options:
+python src/pacreporter/pacreporter.py --search duckduckgo --report-dir=/home/michael/Downloads/web --create-config
+```
+
+### News feeds
+
+News feeds can be retrieved to extract recent headline items.
+Arch News is "universal" and is always consulted. On EndeavourOS, the forum's
+"Important notifications" and "Announcements" feed is also consulted. 
+
 You can add feeds, or modify/remove the built-ins, with a `[[news_feeds]]` 
-array in `~/.config/pacreporter/config.toml`.
+array in `~/.config/pacreporter/config.toml`.  You can use the `--create-config` 
+command line option to pre-populate the config file with editable feed options.
 
 A config entry whose `key` matches a built-in feed **replaces** that
 feed entirely — including its `platforms` setting. For example:
@@ -136,15 +148,18 @@ feed entirely — including its `platforms` setting. For example:
 ```toml
 [[news_feeds]]
 key = "endeavouros-important-notifications"
+os_id = "endeavouros"
 feed_url = "https://forum.endeavouros.com/c/important-notifications/125.rss"
 site_link = "https://forum.endeavouros.com/c/important-notifications/125"
 title = "EndeavourOS - Important Notifications"
 max_items = 5
 max_days = 300
-platforms = ["endeavouros"]
+universal = False
 ```
 
-A feed can be disabled by specifying an empty `feed_url`.
+A feed can be disabled by specifying an empty `feed_url` or by setting
+is os_id so it no longer matches.  A feed marked as `universal` is always
+consulted no matter what os_id is defined.
 
 ## Requirements
 
