@@ -161,14 +161,24 @@ feed entirely — including its `platforms` setting. For example:
 
 ```toml
 [[news_feeds]]
+key = "arch"
+os_id = "arch"
+title = "Arch"
+feed_url = "https://archlinux.org/feeds/news/"
+site_link = "https://archlinux.org/news/"
+max_items = 10
+max_days = 21
+universal = true
+
+[[news_feeds]]
 key = "endeavouros-important-notifications"
 os_id = "endeavouros"
 feed_url = "https://forum.endeavouros.com/c/important-notifications/125.rss"
 site_link = "https://forum.endeavouros.com/c/important-notifications/125"
 title = "EndeavourOS - Important Notifications"
 max_items = 5
-max_days = 300
-universal = False
+max_days = 50
+universal = false
 ```
 
 A feed can be disabled by specifying an empty `feed_url` or by setting
