@@ -128,7 +128,7 @@ A complete customizable config file, including news feed options, can be created
 ```bash
 # New config file with all the defaults:
 python src/pacreporter/pacreporter.py --create-config
-# New config file pre-filling search and report-dir options:
+# New config file overriding the default search and report-dir options:
 python src/pacreporter/pacreporter.py --search duckduckgo --report-dir=/home/michael/Downloads/web --create-config
 ```
 
